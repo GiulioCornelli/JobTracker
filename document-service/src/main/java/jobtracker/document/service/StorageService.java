@@ -1,6 +1,5 @@
 package jobtracker.document.service;
 
-import java.io.IOException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.LinkedHashMap;
@@ -12,17 +11,13 @@ import jobtracker.document.dto.ObjectInfoResponse;
 import jobtracker.document.dto.PartInfo;
 import jobtracker.document.dto.UploadPresignResponse;
 import org.springframework.stereotype.Service;
-import org.springframework.web.multipart.MultipartFile;
 
 import jobtracker.document.config.S3Properties;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import software.amazon.awssdk.core.ResponseInputStream;
-import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.*;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
-import software.amazon.awssdk.services.s3.presigner.model.DeleteObjectPresignRequest;
 import software.amazon.awssdk.services.s3.presigner.model.GetObjectPresignRequest;
 import software.amazon.awssdk.services.s3.presigner.model.PresignedPutObjectRequest;
 import software.amazon.awssdk.services.s3.presigner.model.PutObjectPresignRequest;
@@ -45,21 +40,6 @@ public class StorageService {
 
 
     // ----------------- Normal Operation -----------------
-    public void uploadFile(String key, MultipartFile file) throws IOException{
-        s3Client.putObject(PutObjectRequest.builder()
-                .bucket(props.bucket())
-                .key(key)
-                .build(),
-            RequestBody.fromInputStream(file.getInputStream(), file.getSize()));
-    }
-
-    public ResponseInputStream<GetObjectResponse> downloadFile(String key){
-        return s3Client.getObject(GetObjectRequest.builder()
-                .bucket(props.bucket())
-                .key(key)
-                .build());
-    }
-
     public void deleteFile(String key){
         s3Client.deleteObject(DeleteObjectRequest.builder()
                 .bucket(props.bucket())
@@ -107,20 +87,6 @@ public class StorageService {
                 .build();
 
         return s3Presigner.presignGetObject(presignRequest).url().toString();
-    }
-
-    public String presignDelete(String key, Duration ttl){
-        DeleteObjectRequest deleteRequest = DeleteObjectRequest.builder()
-                .bucket(props.bucket())
-                .key(key)
-                .build();
-
-        DeleteObjectPresignRequest presignRequest = DeleteObjectPresignRequest.builder()
-                .signatureDuration(ttl)
-                .deleteObjectRequest(deleteRequest)
-                .build();
-
-        return s3Presigner.presignDeleteObject(presignRequest).url().toString();
     }
 
     public MultipartPlanResponse planMultipart(long size){
