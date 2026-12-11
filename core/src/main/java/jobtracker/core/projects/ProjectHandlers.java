@@ -3,6 +3,7 @@ package jobtracker.core.projects;
 import java.time.Clock;
 import java.util.UUID;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
 
 import jobtracker.core.common.ConflictException;
@@ -101,10 +102,12 @@ final class ProjectHandlers {
 	static class Delete implements ActionHandler<DeleteProject> {
 		private final ProjectRepository projects;
 		private final Views views;
+		private final ApplicationEventPublisher events;
 
-		Delete(ProjectRepository projects, Views views) {
+		Delete(ProjectRepository projects, Views views, ApplicationEventPublisher events) {
 			this.projects = projects;
 			this.views = views;
+			this.events = events;
 		}
 
 		public Class<DeleteProject> commandType() { return DeleteProject.class; }
@@ -120,6 +123,7 @@ final class ProjectHandlers {
 			Project p = load(projects, c.projectId());
 			checkVersion(p.getVersion(), c.version());
 			var before = views.project(p);
+			events.publishEvent(new ProjectDeleted(p.getId())); // prima delle righe: i listener leggono ancora i dati
 			projects.delete(p);
 			projects.flush();
 			return new Outcome(p.getId(), TYPE, p.getId(), before, null, null);

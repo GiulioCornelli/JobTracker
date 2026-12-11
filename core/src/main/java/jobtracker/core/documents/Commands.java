@@ -11,6 +11,10 @@ public final class Commands {
 	public record CreateDocument(UUID projectId, DocumentType type, String title, String content, String url) {
 	}
 
+	/** Caricamento di un file: la chiave UUID la genera il core (FileService), non il client HTTP. */
+	public record UploadFile(UUID projectId, String fileName, long size, String contentType, UUID fileKey) {
+	}
+
 	public record EditDocument(UUID projectId, UUID documentId, long version, String title, String content,
 			String url) {
 	}

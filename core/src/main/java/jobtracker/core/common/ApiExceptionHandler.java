@@ -28,4 +28,9 @@ class ApiExceptionHandler {
 	ProblemDetail forbidden(ForbiddenActionException e) {
 		return ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, e.getMessage());
 	}
+
+	@ExceptionHandler(DocumentServiceUnavailableException.class)
+	ProblemDetail documentServiceUnavailable(DocumentServiceUnavailableException e) {
+		return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, "Document service unavailable");
+	}
 }

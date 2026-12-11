@@ -14,7 +14,8 @@ import jobtracker.core.identity.ActorDirectory.Info;
 class DocumentViews {
 
 	record DocumentView(UUID id, UUID projectId, DocumentType type, String title, String content, String url,
-			Info author, Instant createdAt, long version) {
+			Info author, Instant createdAt, long version, Long fileSize, String contentType,
+			FileStatus fileStatus) {
 	}
 
 	private final ActorDirectory actors;
@@ -32,6 +33,6 @@ class DocumentViews {
 		var a = actors.infos(list.stream().map(Document::getAuthorId).distinct().toList());
 		return list.stream().map(d -> new DocumentView(d.getId(), d.getProjectId(), d.getType(), d.getTitle(),
 				withContent ? d.getContent() : null, d.getUrl(), a.get(d.getAuthorId()), d.getCreatedAt(),
-				d.getVersion())).toList();
+				d.getVersion(), d.getFileSize(), d.getContentType(), d.getFileStatus())).toList();
 	}
 }

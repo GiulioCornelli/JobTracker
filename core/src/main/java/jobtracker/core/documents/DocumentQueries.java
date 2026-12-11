@@ -27,7 +27,7 @@ class DocumentQueries {
 	@Transactional(readOnly = true)
 	List<DocumentView> list(UUID projectId) {
 		projects.requireExists(projectId);
-		return views.documents(documents.findByProjectIdOrderByCreatedAtDesc(projectId), false);
+		return views.documents(documents.findListedByProjectId(projectId), false);
 	}
 
 	@Transactional(readOnly = true)

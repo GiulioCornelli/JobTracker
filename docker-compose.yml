@@ -83,6 +83,8 @@ services:
     depends_on:
       core-db:
         condition: service_healthy
+      document-service:
+        condition: service_healthy
     networks: [default, storage]
     ports:
       # Porta temporanea: la toglie la fase 3 (gateway Traefik)
@@ -91,6 +93,7 @@ services:
       CORE_DB_URL: jdbc:postgresql://core-db:5432/${CORE_DB_NAME}
       CORE_DB_USER: ${CORE_DB_USER}
       CORE_DB_PASSWORD: ${CORE_DB_PASSWORD}
+      DOCUMENT_SERVICE_URL: http://document-service:9010
       JOBTRACKER_JWT_PRIVATE_KEY_LOCATION: file:/run/secrets/jwt/private.pem
       JOBTRACKER_JWT_PUBLIC_KEY_LOCATION: file:/run/secrets/jwt/public.pem
       JOBTRACKER_USER_NAME: ${JOBTRACKER_USER_NAME}

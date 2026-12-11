@@ -3,17 +3,21 @@ package jobtracker.core.documents;
 import java.time.Clock;
 import java.util.UUID;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
 
 import jobtracker.core.common.ConflictException;
+import jobtracker.core.common.ForbiddenActionException;
 import jobtracker.core.common.NotFoundException;
 import jobtracker.core.documents.Commands.CreateDocument;
 import jobtracker.core.documents.Commands.DeleteDocument;
 import jobtracker.core.documents.Commands.EditDocument;
+import jobtracker.core.documents.Commands.UploadFile;
 import jobtracker.core.governance.Action;
 import jobtracker.core.governance.ActionHandler;
 import jobtracker.core.governance.Outcome;
 import jobtracker.core.governance.Target;
+import jobtracker.core.identity.ActorKind;
 import jobtracker.core.identity.ActorRef;
 import jobtracker.core.projects.ProjectCatalog;
 
@@ -68,6 +72,49 @@ final class DocumentHandlers {
 	}
 
 	@Component
+	static class Upload implements ActionHandler<UploadFile> {
+		private final DocumentRepository documents;
+		private final ProjectCatalog projects;
+		private final DocumentViews views;
+		private final Clock clock;
+
+		Upload(DocumentRepository documents, ProjectCatalog projects, DocumentViews views, Clock clock) {
+			this.documents = documents;
+			this.projects = projects;
+			this.views = views;
+			this.clock = clock;
+		}
+
+		public Class<UploadFile> commandType() { return UploadFile.class; }
+
+		/**
+		 * Il gate chiama classify prima di leggere la tabella dei permessi, quindi qui il rifiuto vale per ogni AI
+		 * (anche per una proposta gia' salvata, in executeApproved) a prescindere dai permessi configurati.
+		 */
+		public Action classify(UploadFile c, ActorRef actor) {
+			// shortcut: le AI non caricano file nella prima versione; da rivedere con l'MCP
+			if (actor.kind() == ActorKind.AI) {
+				throw new ForbiddenActionException("File upload is not available to AI clients");
+			}
+			return Action.FILE_UPLOAD;
+		}
+
+		public Target target(UploadFile c) { return new Target(c.projectId(), TYPE, null, null); }
+
+		public Object currentState(UploadFile c) { return null; }
+
+		public Outcome execute(UploadFile c, ActorRef actor) {
+			projects.requireExists(c.projectId());
+			// il titolo e' varchar(200), il nome file puo' averne 255
+			String title = c.fileName().length() > 200 ? c.fileName().substring(0, 200) : c.fileName();
+			Document d = documents.saveAndFlush(Document.pendingFile(c.projectId(), title, c.fileKey(), c.size(),
+					c.contentType(), actor.id(), clock.instant()));
+			var view = views.document(d);
+			return new Outcome(d.getProjectId(), TYPE, d.getId(), null, view, view);
+		}
+	}
+
+	@Component
 	static class Edit implements ActionHandler<EditDocument> {
 		private final DocumentRepository documents;
 		private final DocumentViews views;
@@ -104,15 +151,17 @@ final class DocumentHandlers {
 		}
 	}
 
-	/** Per i documenti FILE il Task 2.6 aggiunge la pulizia del file nello stesso flusso. */
+	/** Per un FILE pubblica {@link FileDocumentDeleted}: il file lo toglie FileCleanupListener dopo il commit. */
 	@Component
 	static class Delete implements ActionHandler<DeleteDocument> {
 		private final DocumentRepository documents;
 		private final DocumentViews views;
+		private final ApplicationEventPublisher events;
 
-		Delete(DocumentRepository documents, DocumentViews views) {
+		Delete(DocumentRepository documents, DocumentViews views, ApplicationEventPublisher events) {
 			this.documents = documents;
 			this.views = views;
+			this.events = events;
 		}
 
 		public Class<DeleteDocument> commandType() { return DeleteDocument.class; }
@@ -131,6 +180,9 @@ final class DocumentHandlers {
 			var before = views.document(d);
 			documents.delete(d);
 			documents.flush();
+			if (d.getType() == DocumentType.FILE && d.getFileKey() != null) {
+				events.publishEvent(new FileDocumentDeleted(d.getFileKey()));
+			}
 			return new Outcome(d.getProjectId(), TYPE, d.getId(), before, null, null);
 		}
 	}
