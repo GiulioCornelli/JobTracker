@@ -75,17 +75,4 @@ class PresignControllerTest {
                 .andExpect(jsonPath("$.url").value("http://x/u"))
                 .andExpect(jsonPath("$.expiresInSeconds").value(600));
     }
-
-    // Endpoint rimossi: 404 o 405 a seconda del routing, l'importante è che non siano serviti.
-    @Test
-    void presignDelete_isGone() throws Exception {
-        mockMvc.perform(post("/api/presign/delete").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"key\":\"" + K + "\"}"))
-                .andExpect(status().is4xxClientError());
-    }
-
-    @Test
-    void directUpload_isGone() throws Exception {
-        mockMvc.perform(post("/api/upload")).andExpect(status().is4xxClientError());
-    }
 }

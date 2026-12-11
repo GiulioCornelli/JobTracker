@@ -36,7 +36,4 @@ public class PresignController {
         String url = storageService.presignDownload(request.key(), ttl);
         return new PresignResponse(request.key(), url, ttl.toSeconds());
     }
-
-    
-
 }

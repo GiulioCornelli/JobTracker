@@ -14,7 +14,7 @@ import jakarta.validation.ReportAsSingleViolation;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 
-/** La chiave di un oggetto nel bucket: un UUID (lo genera il Metadata Service). */
+/** La chiave di un oggetto nel bucket: un UUID (lo genera il core). */
 @Documented
 @Constraint(validatedBy = {})
 @Target({ FIELD, PARAMETER, RECORD_COMPONENT })

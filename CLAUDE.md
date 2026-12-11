@@ -16,10 +16,12 @@ l'utente: non introdurre servizi, dipendenze o scelte di stack non concordate.
 
 ## Stato
 
-Esiste solo `document-service/` (servizio dell'utente portato da un progetto precedente,
-"kubo", da riadattare: è il primo passo del piano, vedi sezione 9 della specifica).
-Core, frontend, mcp e gateway non esistono ancora. Il `docker-compose.yml` avvia per ora
-Garage, la sua web UI e PostgreSQL, ma usa `./garage/garage.toml` che **non esiste ancora**.
+Fase 1 del piano (`../docs/superpowers/plans/2026-12-11-job-tracker-piano.md`): esistono
+`document-service/` (package `jobtracker.document`, config `jobtracker.s3`) e `garage/`
+(`garage.toml`, `init.sh` che crea layout, bucket e chiave). Core, frontend, mcp e gateway
+non esistono ancora. Servizi compose: `garage`, `garage-webui`, `core-db` (PostgreSQL del
+futuro core), `document-service` (solo sulla rete interna `storage`, nessuna porta
+pubblicata: dall'host si raggiunge con `docker compose exec document-service curl ...`).
 
 ## Comandi
 
@@ -32,9 +34,12 @@ cd document-service
 ./mvnw spring-boot:run                          # porta 9010
 ```
 
+I test usano il profilo `test` (`src/test/resources/application-test.yml`), non il `.env`.
+
 Infrastruttura (dalla radice, usa `.env` della radice; copia da `.env.example`):
 ```bash
-docker compose up -d
+docker compose up -d garage && ./garage/init.sh   # prima volta: poi copia le chiavi nel .env
+docker compose up -d --build
 ```
 
 ## Architettura (da rispettare)
