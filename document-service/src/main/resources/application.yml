@@ -15,7 +15,13 @@ spring:
     import:
       optional:file:.env[.properties] #permette di leggere i file .env
 
-kubo:
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+
+jobtracker:
   s3:
     endpoint: ${GARAGE_ENDPOINT}
     public-endpoint: ${GARAGE_PUBLIC_ENDPOINT:}
