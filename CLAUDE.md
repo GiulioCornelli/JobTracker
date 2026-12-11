@@ -36,6 +36,15 @@ cd document-service
 
 I test usano il profilo `test` (`src/test/resources/application-test.yml`), non il `.env`.
 
+core (stesso stack; i test usano Testcontainers con `postgres:17`, quindi serve Docker attivo):
+```bash
+cd core
+./mvnw test
+./mvnw test -Dtest=NomeClasseTest#nomeMetodo
+```
+Config in `core/src/main/resources/application.yml` (variabili `CORE_DB_URL`, `CORE_DB_USER`,
+`CORE_DB_PASSWORD`); porta 8080. Moduli Modulith = sottopackage di `jobtracker.core`.
+
 Infrastruttura (dalla radice, usa `.env` della radice; copia da `.env.example`):
 ```bash
 docker compose up -d garage && ./garage/init.sh   # prima volta: poi copia le chiavi nel .env

@@ -1,0 +1,23 @@
+spring:
+  application:
+    name: core
+  datasource:
+    url: ${CORE_DB_URL}
+    username: ${CORE_DB_USER}
+    password: ${CORE_DB_PASSWORD}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  mvc:
+    problemdetails:
+      enabled: true
+
+server:
+  port: 8080
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health

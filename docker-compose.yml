@@ -76,6 +76,28 @@ services:
       timeout: 3s
       retries: 10
 
+  core:
+    build: ./core
+    container_name: jobtracker-core
+    # restart: unless-stopped
+    depends_on:
+      core-db:
+        condition: service_healthy
+    networks: [default, storage]
+    ports:
+      # Porta temporanea: la toglie la fase 3 (gateway Traefik)
+      - "${BIND_ADDRESS}:${CORE_PORT}:8080"
+    environment:
+      CORE_DB_URL: jdbc:postgresql://core-db:5432/${CORE_DB_NAME}
+      CORE_DB_USER: ${CORE_DB_USER}
+      CORE_DB_PASSWORD: ${CORE_DB_PASSWORD}
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:8080/actuator/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+      start_period: 30s
+
 networks:
   storage:
     internal: true
