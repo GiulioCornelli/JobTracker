@@ -1,0 +1,42 @@
+# --- Segreti ---
+.env
+.env.*
+!.env.example
+
+# --- IDE ed editor ---
+.idea/
+.vscode/
+*.iml
+*.iws
+*.ipr
+*.swp
+*~
+.*.kate-swp
+
+# --- Sistema operativo ---
+.DS_Store
+Thumbs.db
+
+# --- Java / Maven (core, document-service) ---
+target/
+.mvn/wrapper/maven-wrapper.jar
+HELP.md
+
+# --- Frontend (Svelte / SvelteKit) ---
+node_modules/
+.svelte-kit/
+build/
+dist/
+
+# --- Python (mcp) ---
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# --- Log ---
+*.log
+logs/
