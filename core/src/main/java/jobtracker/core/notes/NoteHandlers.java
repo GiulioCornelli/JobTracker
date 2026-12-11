@@ -49,7 +49,8 @@ final class NoteHandlers {
 
 		public Target target(CreateNote c) { return new Target(c.projectId(), TYPE, null, null); }
 
-		public Object currentState(CreateNote c) { return null; }
+		// il controllo sta qui (prima che il gate decida) perche' una proposta su un progetto inesistente non e' approvabile
+		public Object currentState(CreateNote c) { projects.requireExists(c.projectId()); return null; }
 
 		public Outcome execute(CreateNote c, ActorRef actor) {
 			projects.requireExists(c.projectId());

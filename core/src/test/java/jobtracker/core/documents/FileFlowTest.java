@@ -5,6 +5,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -204,6 +205,29 @@ class FileFlowTest {
 		mvc.perform(TestAuth.asAi(post("/api/projects/{p}/files/{d}/confirm", p, d), auth.createAiToken("ai-confirm")))
 				.andExpect(status().isForbidden());
 		assertThat(documents.findById(UUID.fromString(d)).orElseThrow().getFileStatus()).isEqualTo(FileStatus.PENDING);
+	}
+
+	@Test
+	void ai_confirm_isForbiddenBeforeAnyHead() throws Exception {
+		String p = createProject();
+		String d = uploadOk(p);
+		mvc.perform(TestAuth.asAi(post("/api/projects/{p}/files/{d}/confirm", p, d), auth.createAiToken("ai-c2")))
+				.andExpect(status().isForbidden());
+		verify(client, never()).head(any());
+	}
+
+	@Test
+	void ai_deleteFileApproved_removesRow_andCallsDocumentService() throws Exception {
+		String p = createProject();
+		String d = uploadOk(p);
+		UUID key = keyOf(d);
+		String ai = auth.createAiToken("ai-del");
+		String prop = JsonPath.read(mvc.perform(TestAuth.asAi(delete("/api/projects/{p}/documents/{d}", p, d)
+				.param("version", "0"), ai)).andExpect(status().isAccepted()).andReturn().getResponse()
+				.getContentAsString(), "$.proposalId");
+		mvc.perform(auth.asUser(post("/api/proposals/{id}/approve", prop))).andExpect(status().isOk());
+		assertThat(documents.findById(UUID.fromString(d))).isEmpty();
+		verify(client, timeout(5000)).delete(key);
 	}
 
 	@Test

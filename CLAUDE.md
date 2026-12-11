@@ -16,12 +16,17 @@ l'utente: non introdurre servizi, dipendenze o scelte di stack non concordate.
 
 ## Stato
 
-Fase 1 del piano (`../docs/superpowers/plans/2026-12-11-job-tracker-piano.md`): esistono
-`document-service/` (package `jobtracker.document`, config `jobtracker.s3`) e `garage/`
-(`garage.toml`, `init.sh` che crea layout, bucket e chiave). Core, frontend, mcp e gateway
-non esistono ancora. Servizi compose: `garage`, `garage-webui`, `core-db` (PostgreSQL del
-futuro core), `document-service` (solo sulla rete interna `storage`, nessuna porta
-pubblicata: dall'host si raggiunge con `docker compose exec document-service curl ...`).
+Fasi 1 e 2 del piano (`../docs/superpowers/plans/2026-12-11-job-tracker-piano.md`) fatte
+sul ramo `sviluppo`; manca lo smoke test con Garage vero. Esistono:
+- `document-service/` (package `jobtracker.document`, config `jobtracker.s3`);
+- `garage/` (`garage.toml`, `init.sh` che crea layout, bucket e chiave);
+- `core/` (package `jobtracker.core`, moduli Modulith `common`, `identity`, `governance`,
+  `projects`, `notes`, `documents`, `overview`; migrazioni Flyway V1–V5).
+
+Frontend, mcp e gateway non esistono ancora. Servizi compose: `garage`, `garage-webui`,
+`core-db`, `document-service` (solo sulla rete interna `storage`, nessuna porta pubblicata:
+dall'host si raggiunge con `docker compose exec document-service curl ...`), `core` (porta
+`CORE_PORT` pubblicata solo fino alla fase 3).
 
 ## Comandi
 
@@ -42,14 +47,19 @@ cd core
 ./mvnw test
 ./mvnw test -Dtest=NomeClasseTest#nomeMetodo
 ```
-Config in `core/src/main/resources/application.yml` (variabili `CORE_DB_URL`, `CORE_DB_USER`,
-`CORE_DB_PASSWORD`); porta 8080. Moduli Modulith = sottopackage di `jobtracker.core`.
+Config in `core/src/main/resources/application.yml`; porta 8080. I test usano chiavi JWT
+di prova (`core/src/test/resources/jwt/test-only-*.pem`) e gli helper `@IntegrationTest`,
+`TestAuth` (login utente, token AI), `MutableClock`. `ModularityTest` verifica i confini
+tra moduli: non deve mai diventare rosso.
 
 Infrastruttura (dalla radice, usa `.env` della radice; copia da `.env.example`):
 ```bash
 docker compose up -d garage && ./garage/init.sh   # prima volta: poi copia le chiavi nel .env
+# prima volta: chiavi JWT del core in ./secrets/jwt (comandi in .env.example); senza, il core non parte
 docker compose up -d --build
 ```
+Il core legge anche `JOBTRACKER_USER_NAME` / `JOBTRACKER_USER_PASSWORD` (utente creato o
+aggiornato all'avvio) e `DOCUMENT_SERVICE_URL` (impostata dal compose).
 
 ## Architettura (da rispettare)
 
@@ -65,10 +75,18 @@ Spring Boot 4, Spring Modulith → PostgreSQL), mcp (Python). Log: Alloy → Lok
 - Garage è esposto da Traefik solo per gli URL firmati, su un **dominio dedicato** (host e
   percorso fanno parte della firma S3: niente prefissi di percorso). Il presigner usa
   `GARAGE_PUBLIC_ENDPOINT`, il client S3 interno `GARAGE_ENDPOINT`.
-- Ogni richiesta esterna passa da Traefik; il core verifica da sé il JWT.
+- Ogni richiesta esterna passa da Traefik; il core verifica da sé il JWT (RS256; utente
+  con cookie `JT_SESSION` + CSRF, AI con header `Authorization`).
+- Nel core **ogni scrittura passa da `ActionGate`** (`governance`): applica il livello di
+  permesso dell'AI (consentita / proposta / vietata), scrive lo storico nella stessa
+  transazione e chiude le proposte superate. Un nuovo tipo di modifica = un comando +
+  un `ActionHandler`, mai una scrittura diretta da un controller o service.
+- `@Transactional` solo nei service; **mai chiamate HTTP dentro una transazione** (la
+  cancellazione dei file su Garage è un evento dopo il commit, salvato nel registro di
+  Spring Modulith). Le modifiche portano la `version` letta dal client: se è vecchia → 409.
 - Le note stanno in PostgreSQL (MongoDB scartato).
 
 ## Segreti
 
-`.env` (radice e `document-service/`) contiene segreti ed è ignorato da git: modifica solo
-i `.env.example`.
+`.env` (radice e `document-service/`) e `secrets/` (chiavi JWT) contengono segreti e sono
+ignorati da git: modifica solo i `.env.example`.

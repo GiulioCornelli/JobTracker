@@ -7,6 +7,7 @@ import java.util.UUID;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import jobtracker.core.common.ConflictException;
 import jobtracker.core.common.ForbiddenActionException;
@@ -34,9 +35,11 @@ class ProposalService {
 	private final ActorDirectory actors;
 	private final JsonMapper json;
 	private final Clock clock;
+	private final TransactionTemplate tx;
 
 	ProposalService(ProposalRepository proposals, DefaultActionGate gate, ActorDirectory actors, JsonMapper json,
-			Clock clock) {
+			Clock clock, TransactionTemplate tx) {
+		this.tx = tx;
 		this.proposals = proposals;
 		this.gate = gate;
 		this.actors = actors;
@@ -54,15 +57,37 @@ class ProposalService {
 				p.getStatus(), p.getCreatedAt())).toList();
 	}
 
-	/** Una sola transazione: se l'handler lancia (es. ConflictException) non cambia nulla. */
-	@Transactional
+	/**
+	 * Una sola transazione: se l'handler lancia non cambia nulla. Se l'elemento e' cambiato (409) o non esiste
+	 * piu' (404) la proposta non e' piu' approvabile: la transazione fa rollback e poi, in una separata, la
+	 * proposta diventa SUPERSEDED; la risposta e' 409 in entrambi i casi.
+	 */
 	Decision approve(UUID id, ActorRef user) {
-		Proposal p = pending(id, user);
-		// APPROVED va scritto prima dell'esecuzione: il gate chiude le altre PENDING sullo stesso elemento
-		p.decide(ProposalStatus.APPROVED, user.id(), clock.instant());
-		proposals.saveAndFlush(p);
-		Object result = gate.executeApproved(p, user.id());
-		return new Decision(id, ProposalStatus.APPROVED, result);
+		try {
+			return tx.execute(status -> {
+				Proposal p = pending(id, user);
+				// APPROVED va scritto prima dell'esecuzione: il gate chiude le altre PENDING sullo stesso elemento
+				p.decide(ProposalStatus.APPROVED, user.id(), clock.instant());
+				proposals.saveAndFlush(p);
+				try {
+					return new Decision(id, ProposalStatus.APPROVED, gate.executeApproved(p, user.id()));
+				}
+				catch (ConflictException | NotFoundException e) {
+					throw new NotApprovable(e);
+				}
+			});
+		}
+		catch (NotApprovable e) {
+			tx.executeWithoutResult(status -> proposals.findById(id)
+					.ifPresent(p -> p.decide(ProposalStatus.SUPERSEDED, user.id(), clock.instant())));
+			throw new ConflictException("Proposta superata: " + e.getCause().getMessage());
+		}
+	}
+
+	private static class NotApprovable extends RuntimeException {
+		NotApprovable(RuntimeException cause) {
+			super(cause);
+		}
 	}
 
 	@Transactional

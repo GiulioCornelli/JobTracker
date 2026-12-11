@@ -8,6 +8,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import java.util.UUID;
 
 import org.junit.jupiter.api.AfterEach;
@@ -15,6 +17,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
@@ -30,6 +33,8 @@ class ProposalFlowTest {
 	MockMvc mvc;
 	@Autowired
 	TestAuth auth;
+	@Autowired
+	JdbcTemplate jdbc;
 
 	String ai;
 	String aiName;
@@ -129,7 +134,7 @@ class ProposalFlowTest {
 	}
 
 	@Test
-	void approve_staleVersion_409_andProposalStaysPending() throws Exception {
+	void approve_staleVersion_409_andProposalBecomesSuperseded() throws Exception {
 		String p = createProject();
 		String id = proposeEdit(p, "da-AI");
 		// modifica che non passa dal gate non esiste: simulo versione superata con una proposta su version vecchia
@@ -137,10 +142,59 @@ class ProposalFlowTest {
 				"{\"version\":7,\"name\":\"x\"}"), ai)).andExpect(status().isAccepted()).andReturn().getResponse()
 				.getContentAsString(), "$.proposalId");
 		mvc.perform(auth.asUser(post("/api/proposals/{id}/approve", stale))).andExpect(status().isConflict());
+		mvc.perform(auth.asUser(get("/api/proposals?status=SUPERSEDED")))
+				.andExpect(jsonPath("$[?(@.id=='%s')]".formatted(stale)).exists());
 		mvc.perform(auth.asUser(get("/api/proposals?status=PENDING")))
-				.andExpect(jsonPath("$[?(@.id=='%s')]".formatted(stale)).exists())
+				.andExpect(jsonPath("$[?(@.id=='%s')]".formatted(stale)).doesNotExist())
 				.andExpect(jsonPath("$[?(@.id=='%s')]".formatted(id)).exists());
 		mvc.perform(auth.asUser(get("/api/projects/{p}", p))).andExpect(jsonPath("$.name").value("P"));
+	}
+
+	@Test
+	void approve_targetGone_409_andProposalBecomesSuperseded() throws Exception {
+		String p = createProject();
+		String n = JsonPath.read(mvc.perform(auth.asUser(json(post("/api/projects/{p}/notes", p), "{\"text\":\"a\"}")))
+				.andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.id");
+		String id = JsonPath.read(mvc.perform(TestAuth.asAi(json(patch("/api/projects/{p}/notes/{n}", p, n),
+				"{\"version\":0,\"text\":\"b\"}"), ai)).andExpect(status().isAccepted()).andReturn().getResponse()
+				.getContentAsString(), "$.proposalId");
+		jdbc.update("delete from note where id = ?", UUID.fromString(n)); // fuori dal gate: nessuna chiusura automatica
+		mvc.perform(auth.asUser(post("/api/proposals/{id}/approve", id))).andExpect(status().isConflict());
+		mvc.perform(auth.asUser(get("/api/proposals?status=SUPERSEDED")))
+				.andExpect(jsonPath("$[?(@.id=='%s')]".formatted(id)).exists());
+	}
+
+	@Test
+	void approve_noteEdit_appliesChange() throws Exception {
+		String p = createProject();
+		String n = JsonPath.read(mvc.perform(auth.asUser(json(post("/api/projects/{p}/notes", p), "{\"text\":\"a\"}")))
+				.andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.id");
+		String id = JsonPath.read(mvc.perform(TestAuth.asAi(json(patch("/api/projects/{p}/notes/{n}", p, n),
+				"{\"version\":0,\"text\":\"b\"}"), ai)).andExpect(status().isAccepted()).andReturn().getResponse()
+				.getContentAsString(), "$.proposalId");
+		mvc.perform(auth.asUser(post("/api/proposals/{id}/approve", id))).andExpect(status().isOk());
+		mvc.perform(auth.asUser(get("/api/projects/{p}/notes", p))).andExpect(jsonPath("$[0].text").value("b"));
+	}
+
+	int pending() throws Exception {
+		return JsonPath.read(mvc.perform(auth.asUser(get("/api/proposals?status=PENDING"))).andReturn().getResponse()
+				.getContentAsString(), "$.length()");
+	}
+
+	@Test
+	void ai_createOnMissingProject_is404_andStoresNoProposal() throws Exception {
+		mvc.perform(auth.asUser(json(put("/api/permissions/NOTE_CREATE"), "{\"level\":\"ON_APPROVAL\"}")))
+				.andExpect(status().isOk());
+		int before = pending();
+		UUID p = UUID.randomUUID();
+		mvc.perform(TestAuth.asAi(json(post("/api/projects/{p}/notes", p), "{\"text\":\"a\"}"), ai))
+				.andExpect(status().isNotFound());
+		mvc.perform(TestAuth.asAi(json(post("/api/projects/{p}/documents", p),
+				"{\"type\":\"LINK\",\"title\":\"t\",\"url\":\"https://x.org\"}"), ai))
+				.andExpect(status().isNotFound());
+		mvc.perform(TestAuth.asAi(json(post("/api/projects/{p}/objectives", p), "{\"title\":\"t\",\"priority\":\"LOW\"}"),
+				ai)).andExpect(status().isNotFound());
+		assertThat(pending()).isEqualTo(before);
 	}
 
 	@Test

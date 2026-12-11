@@ -86,7 +86,8 @@ final class ObjectiveHandlers {
 
 		public Target target(CreateObjective c) { return new Target(c.projectId(), TYPE, null, null); }
 
-		public Object currentState(CreateObjective c) { return null; }
+		// il controllo sta qui (prima che il gate decida) perche' una proposta su un progetto inesistente non e' approvabile
+		public Object currentState(CreateObjective c) { ProjectHandlers.load(projects, c.projectId()); return null; }
 
 		public Outcome execute(CreateObjective c, ActorRef actor) {
 			ProjectHandlers.load(projects, c.projectId());

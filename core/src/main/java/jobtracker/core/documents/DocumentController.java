@@ -32,10 +32,11 @@ import jobtracker.core.identity.CurrentActor;
 class DocumentController {
 
 	record CreateRequest(@NotNull DocumentType type, @NotBlank @Size(max = 200) String title, String content,
-			String url) {
+			@Size(max = 2048) String url) {
 	}
 
-	record EditRequest(@NotNull Long version, @Size(min = 1, max = 200) String title, String content, String url) {
+	record EditRequest(@NotNull Long version, @Size(min = 1, max = 200) String title, String content,
+			@Size(max = 2048) String url) {
 	}
 
 	private final ActionGate gate;

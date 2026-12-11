@@ -64,6 +64,18 @@ class DocumentApiTest {
 	}
 
 	@Test
+	void urlOver2048_is400() throws Exception {
+		String p = createProject();
+		String url = "https://example.com/" + "a".repeat(2048);
+		create(p, "{\"type\":\"LINK\",\"title\":\"x\",\"url\":\"" + url + "\"}").andExpect(status().isBadRequest());
+		String d = JsonPath.read(create(p, "{\"type\":\"LINK\",\"title\":\"x\",\"url\":\"https://a.org\"}")
+				.andReturn().getResponse().getContentAsString(), "$.id");
+		mvc.perform(auth.asUser(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+				.patch("/api/projects/{p}/documents/{d}", p, d).contentType(MediaType.APPLICATION_JSON)
+				.content("{\"version\":0,\"url\":\"" + url + "\"}"))).andExpect(status().isBadRequest());
+	}
+
+	@Test
 	void otherProjectIs404() throws Exception {
 		String p = createProject();
 		String other = createProject();

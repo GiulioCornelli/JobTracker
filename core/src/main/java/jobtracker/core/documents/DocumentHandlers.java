@@ -61,7 +61,8 @@ final class DocumentHandlers {
 
 		public Target target(CreateDocument c) { return new Target(c.projectId(), TYPE, null, null); }
 
-		public Object currentState(CreateDocument c) { return null; }
+		// il controllo sta qui (prima che il gate decida) perche' una proposta su un progetto inesistente non e' approvabile
+		public Object currentState(CreateDocument c) { projects.requireExists(c.projectId()); return null; }
 
 		public Outcome execute(CreateDocument c, ActorRef actor) {
 			projects.requireExists(c.projectId());

@@ -8,6 +8,7 @@ import org.springframework.stereotype.Component;
 class UserBootstrap implements ApplicationRunner {
 
 	static final int MIN_PASSWORD_LENGTH = 12;
+	static final int MAX_PASSWORD_BYTES = 72; // limite di BCrypt
 
 	private final UserProperties props;
 	private final IdentityService identity;
@@ -26,6 +27,10 @@ class UserBootstrap implements ApplicationRunner {
 		if (props.password() == null || props.password().length() < MIN_PASSWORD_LENGTH) {
 			throw new IllegalStateException(
 					"JOBTRACKER_USER_PASSWORD mancante o piu' corta di " + MIN_PASSWORD_LENGTH + " caratteri");
+		}
+		if (props.password().getBytes(java.nio.charset.StandardCharsets.UTF_8).length > MAX_PASSWORD_BYTES) {
+			throw new IllegalStateException(
+					"JOBTRACKER_USER_PASSWORD piu' lunga di " + MAX_PASSWORD_BYTES + " byte (limite di BCrypt)");
 		}
 		identity.upsertUser(props.name().trim(), props.password());
 	}

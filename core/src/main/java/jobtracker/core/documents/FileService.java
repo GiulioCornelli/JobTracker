@@ -6,12 +6,14 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 
 import jobtracker.core.common.ConflictException;
+import jobtracker.core.common.ForbiddenActionException;
 import jobtracker.core.common.NotFoundException;
 import jobtracker.core.documents.Commands.ConfirmFile;
 import jobtracker.core.documents.Commands.UploadFile;
 import jobtracker.core.documents.DocumentViews.DocumentView;
 import jobtracker.core.governance.ActionGate;
 import jobtracker.core.governance.GateResult;
+import jobtracker.core.identity.ActorKind;
 import jobtracker.core.identity.ActorRef;
 
 /**
@@ -47,13 +49,17 @@ class FileService {
 			throw new IllegalStateException("FILE_UPLOAD non puo' essere una proposta");
 		}
 		var document = (DocumentView) e.result();
-		// shortcut: se il presign fallisce (503) il PENDING resta nel DB; pulizia periodica quando serve
+		// shortcut: se il presign fallisce (503) il PENDING resta nel DB e resta anche la riga di storico FILE_UPLOAD
+		// (che aggiorna lastActivityAt per un file mai esistito); pulizia periodica quando serve
 		var presign = client.presignUpload(key, size, contentType);
 		return new UploadResult(document.id(), presign.url(), presign.headers(), presign.expiresInSeconds());
 	}
 
 	/** (fuori tx) il file c'e' davvero? -> (tx del gate) READY, con storico. Ripetibile. */
 	DocumentView confirm(ActorRef actor, UUID projectId, UUID documentId) {
+		if (actor.kind() != ActorKind.USER) { // prima di ogni HEAD; il gate resta il controllo autorevole
+			throw new ForbiddenActionException("File upload is not available to AI clients");
+		}
 		Document d = loadFile(projectId, documentId);
 		if (d.getFileStatus() == FileStatus.READY) {
 			return views.document(d);
