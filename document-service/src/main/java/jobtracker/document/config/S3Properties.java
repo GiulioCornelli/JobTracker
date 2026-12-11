@@ -1,6 +1,7 @@
 package jobtracker.document.config;
 
 import java.time.Duration;
+import java.util.List;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
@@ -13,10 +14,12 @@ public record S3Properties(
         String accessKey,
         String secretKey,
         Duration presignTtl,
-        Duration multipartMaxAge) {
+        Duration multipartMaxAge,
+        List<String> corsAllowedOrigins) {
 
     public S3Properties{
         if (publicEndpoint == null || publicEndpoint.isBlank())publicEndpoint = endpoint;
+        if (corsAllowedOrigins == null) corsAllowedOrigins = List.of();
     }
 
 }

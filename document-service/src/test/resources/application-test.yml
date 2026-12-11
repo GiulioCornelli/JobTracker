@@ -7,3 +7,4 @@ jobtracker:
     secret-key: test
     presign-ttl: 10m
     multipart-max-age: 24h
+    cors-allowed-origins: ""

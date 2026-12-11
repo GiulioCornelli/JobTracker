@@ -37,7 +37,7 @@ class PresignControllerTest {
         @Bean
         S3Properties s3Properties() {
             return new S3Properties("http://s3", null, "garage", "bucket", "a", "s", Duration.ofMinutes(10),
-                    Duration.ofHours(24));
+                    Duration.ofHours(24), null);
         }
     }
 

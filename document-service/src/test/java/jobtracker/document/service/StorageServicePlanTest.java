@@ -13,7 +13,7 @@ class StorageServicePlanTest {
 
     private static final long MIB = 1024L * 1024;
     private final StorageService service = new StorageService(null, null,
-            new S3Properties("http://s3", null, "garage", "bucket", "a", "s", null, null));
+            new S3Properties("http://s3", null, "garage", "bucket", "a", "s", null, null, null));
 
     @Test
     void upTo100MiB_isSinglePut() {

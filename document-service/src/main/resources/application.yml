@@ -26,3 +26,4 @@ jobtracker:
     secret-key: ${GARAGE_SECRET_ACCESS_KEY}
     presign-ttl: ${PRESIGN_TTL}
     multipart-max-age: ${MULTIPART_MAX_AGE:24h}
+    cors-allowed-origins: ${CORS_ALLOWED_ORIGINS:}
