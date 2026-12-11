@@ -91,6 +91,12 @@ services:
       CORE_DB_URL: jdbc:postgresql://core-db:5432/${CORE_DB_NAME}
       CORE_DB_USER: ${CORE_DB_USER}
       CORE_DB_PASSWORD: ${CORE_DB_PASSWORD}
+      JOBTRACKER_JWT_PRIVATE_KEY_LOCATION: file:/run/secrets/jwt/private.pem
+      JOBTRACKER_JWT_PUBLIC_KEY_LOCATION: file:/run/secrets/jwt/public.pem
+      JOBTRACKER_USER_NAME: ${JOBTRACKER_USER_NAME}
+      JOBTRACKER_USER_PASSWORD: ${JOBTRACKER_USER_PASSWORD}
+    volumes:
+      - ./secrets/jwt:/run/secrets/jwt:ro
     healthcheck:
       test: ["CMD", "curl", "-fs", "http://localhost:8080/actuator/health"]
       interval: 10s
