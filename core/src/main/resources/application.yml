@@ -18,6 +18,8 @@ jobtracker:
     # private-key-location / public-key-location: obbligatorie (PEM), senza l'app non parte
     user-ttl: 7d
     ai-ttl: 90d
+  overview:
+    stale-after: 21d
   # user.name / user.password (JOBTRACKER_USER_NAME / JOBTRACKER_USER_PASSWORD, min 12 caratteri): obbligatorie
 
 server:
