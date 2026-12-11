@@ -25,7 +25,8 @@ class ProposalService {
 			UUID targetId, JsonNode before, JsonNode after, ProposalStatus status, Instant createdAt) {
 	}
 
-	record Decision(UUID proposalId, ProposalStatus status) {
+	/** result: esito dell'esecuzione (es. il progetto creato), null per rifiuto o cancellazioni. */
+	record Decision(UUID proposalId, ProposalStatus status, Object result) {
 	}
 
 	private final ProposalRepository proposals;
@@ -60,14 +61,14 @@ class ProposalService {
 		// APPROVED va scritto prima dell'esecuzione: il gate chiude le altre PENDING sullo stesso elemento
 		p.decide(ProposalStatus.APPROVED, user.id(), clock.instant());
 		proposals.saveAndFlush(p);
-		gate.executeApproved(p, user.id());
-		return new Decision(id, ProposalStatus.APPROVED);
+		Object result = gate.executeApproved(p, user.id());
+		return new Decision(id, ProposalStatus.APPROVED, result);
 	}
 
 	@Transactional
 	Decision reject(UUID id, ActorRef user) {
 		pending(id, user).decide(ProposalStatus.REJECTED, user.id(), clock.instant());
-		return new Decision(id, ProposalStatus.REJECTED);
+		return new Decision(id, ProposalStatus.REJECTED, null);
 	}
 
 	private Proposal pending(UUID id, ActorRef user) {

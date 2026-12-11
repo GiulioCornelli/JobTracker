@@ -90,9 +90,18 @@ class ProposalFlowTest {
 		String id = JsonPath.read(mvc.perform(TestAuth.asAi(json(post("/api/projects"),
 				"{\"name\":\"proposto\",\"status\":\"IDEA\",\"priority\":\"LOW\"}"), ai))
 				.andExpect(status().isAccepted()).andReturn().getResponse().getContentAsString(), "$.proposalId");
-		mvc.perform(auth.asUser(post("/api/proposals/{id}/approve", id))).andExpect(status().isOk());
-		mvc.perform(auth.asUser(get("/api/proposals?status=APPROVED")))
-				.andExpect(jsonPath("$[?(@.id=='%s')].projectId".formatted(id)).exists());
+		String created = mvc.perform(auth.asUser(post("/api/proposals/{id}/approve", id))).andExpect(status().isOk())
+				.andExpect(jsonPath("$.result.id").isNotEmpty()).andReturn().getResponse().getContentAsString();
+		String p = JsonPath.read(created, "$.result.id");
+		mvc.perform(auth.asUser(get("/api/projects/{p}", p))).andExpect(status().isOk())
+				.andExpect(jsonPath("$.name").value("proposto"))
+				.andExpect(jsonPath("$.createdBy.kind").value("AI"))
+				.andExpect(jsonPath("$.createdBy.name").value(aiName))
+				.andExpect(jsonPath("$.owner.kind").value("USER"));
+		mvc.perform(auth.asUser(get("/api/projects/{p}/history", p))).andExpect(jsonPath("$.length()").value(1))
+				.andExpect(jsonPath("$[0].action").value("PROJECT_CREATE"))
+				.andExpect(jsonPath("$[0].actor.name").value(aiName))
+				.andExpect(jsonPath("$[0].approvedBy.kind").value("USER"));
 	}
 
 	@Test
