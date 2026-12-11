@@ -49,6 +49,9 @@ class SecurityConfig {
 								"/swagger-ui.html")
 						.permitAll()
 						.requestMatchers("/api/ai-clients/**").hasRole("USER")
+						// fail-closed: sotto questi prefissi solo le GET sono per tutti, ogni altro metodo e' dell'utente
+						.requestMatchers(HttpMethod.GET, "/api/permissions/**", "/api/proposals/**").authenticated()
+						.requestMatchers("/api/permissions/**", "/api/proposals/**").hasRole("USER")
 						.anyRequest().authenticated())
 				// CSRF ignorato solo per il login e per le richieste con Bearer nell'header (un altro sito non puo'
 				// impostarlo senza CORS); con il cookie serve la coppia XSRF-TOKEN / X-XSRF-TOKEN.

@@ -132,33 +132,40 @@ class ObjectiveApiTest {
 	void everyWrite_createsHistoryRow_withAiAsActor() throws Exception {
 		TestAuth.AiClient ai = auth.createAiClient("ai-storico");
 		String p = createProject();
-		String body = mvc.perform(TestAuth.asAi(post("/api/projects/{p}/objectives", p)
-				.contentType(MediaType.APPLICATION_JSON).content("{\"title\":\"dall-ai\",\"priority\":\"LOW\"}"),
-				ai.token())).andExpect(status().isCreated())
-				.andExpect(jsonPath("$.author.kind").value("AI"))
-				.andExpect(jsonPath("$.author.name").value("ai-storico"))
-				.andReturn().getResponse().getContentAsString();
-		String o = JsonPath.read(body, "$.id");
-		mvc.perform(TestAuth.asAi(put("/api/projects/{p}/objectives/{o}/done", p, o)
-				.contentType(MediaType.APPLICATION_JSON).content("{\"version\":0,\"done\":true}"), ai.token()))
-				.andExpect(status().isOk());
-		// piu recente prima: toggle, create objective, create project
-		mvc.perform(auth.asUser(get("/api/projects/{p}/history?limit=50", p)))
-				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.length()").value(3))
-				.andExpect(jsonPath("$[0].action").value("OBJECTIVE_TOGGLE"))
-				.andExpect(jsonPath("$[0].actorId").value(ai.id().toString()))
-				.andExpect(jsonPath("$[0].actor.kind").value("AI"))
-				.andExpect(jsonPath("$[0].before.done").value(false))
-				.andExpect(jsonPath("$[0].after.done").value(true))
-				.andExpect(jsonPath("$[0].targetId").value(o))
-				.andExpect(jsonPath("$[1].action").value("OBJECTIVE_CREATE"))
-				.andExpect(jsonPath("$[1].before").doesNotExist())
-				.andExpect(jsonPath("$[1].after.title").value("dall-ai"))
-				.andExpect(jsonPath("$[2].action").value("PROJECT_CREATE"))
-				.andExpect(jsonPath("$[2].actor.kind").value("USER"));
-		mvc.perform(auth.asUser(get("/api/projects/{p}/history?limit=1", p)))
-				.andExpect(jsonPath("$.length()").value(1));
+		mvc.perform(auth.asUser(put("/api/permissions/OBJECTIVE_CREATE").contentType(MediaType.APPLICATION_JSON)
+				.content("{\"level\":\"ALLOWED\"}"))).andExpect(status().isOk());
+		try {
+			String body = mvc.perform(TestAuth.asAi(post("/api/projects/{p}/objectives", p)
+					.contentType(MediaType.APPLICATION_JSON).content("{\"title\":\"dall-ai\",\"priority\":\"LOW\"}"),
+					ai.token())).andExpect(status().isCreated())
+					.andExpect(jsonPath("$.author.kind").value("AI"))
+					.andExpect(jsonPath("$.author.name").value("ai-storico"))
+					.andReturn().getResponse().getContentAsString();
+			String o = JsonPath.read(body, "$.id");
+			mvc.perform(TestAuth.asAi(put("/api/projects/{p}/objectives/{o}/done", p, o)
+					.contentType(MediaType.APPLICATION_JSON).content("{\"version\":0,\"done\":true}"), ai.token()))
+					.andExpect(status().isOk());
+			// piu recente prima: toggle, create objective, create project
+			mvc.perform(auth.asUser(get("/api/projects/{p}/history?limit=50", p)))
+					.andExpect(status().isOk())
+					.andExpect(jsonPath("$.length()").value(3))
+					.andExpect(jsonPath("$[0].action").value("OBJECTIVE_TOGGLE"))
+					.andExpect(jsonPath("$[0].actorId").value(ai.id().toString()))
+					.andExpect(jsonPath("$[0].actor.kind").value("AI"))
+					.andExpect(jsonPath("$[0].before.done").value(false))
+					.andExpect(jsonPath("$[0].after.done").value(true))
+					.andExpect(jsonPath("$[0].targetId").value(o))
+					.andExpect(jsonPath("$[1].action").value("OBJECTIVE_CREATE"))
+					.andExpect(jsonPath("$[1].before").doesNotExist())
+					.andExpect(jsonPath("$[1].after.title").value("dall-ai"))
+					.andExpect(jsonPath("$[2].action").value("PROJECT_CREATE"))
+					.andExpect(jsonPath("$[2].actor.kind").value("USER"));
+			mvc.perform(auth.asUser(get("/api/projects/{p}/history?limit=1", p)))
+					.andExpect(jsonPath("$.length()").value(1));
+		} finally {
+			mvc.perform(auth.asUser(put("/api/permissions/OBJECTIVE_CREATE").contentType(MediaType.APPLICATION_JSON)
+				.content("{\"level\":\"ON_APPROVAL\"}"))).andExpect(status().isOk());
+		}
 	}
 
 	@Test

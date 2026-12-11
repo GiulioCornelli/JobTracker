@@ -4,6 +4,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -50,12 +51,20 @@ class ProjectApiTest {
 	@Test
 	void create_byAi_ownerIsUserCreatorIsAi() throws Exception {
 		String token = auth.createAiToken("ai-crea-progetto");
-		mvc.perform(TestAuth.asAi(post("/api/projects").contentType(MediaType.APPLICATION_JSON)
-				.content("{\"name\":\"Da AI\",\"status\":\"IDEA\",\"priority\":\"LOW\"}"), token))
-				.andExpect(status().isCreated())
-				.andExpect(jsonPath("$.owner.kind").value("USER"))
-				.andExpect(jsonPath("$.createdBy.kind").value("AI"))
-				.andExpect(jsonPath("$.createdBy.name").value("ai-crea-progetto"));
+		// PROJECT_CREATE e' ON_APPROVAL di default: lo rendo ALLOWED solo per questo test
+		mvc.perform(auth.asUser(put("/api/permissions/PROJECT_CREATE").contentType(MediaType.APPLICATION_JSON)
+				.content("{\"level\":\"ALLOWED\"}"))).andExpect(status().isOk());
+		try {
+			mvc.perform(TestAuth.asAi(post("/api/projects").contentType(MediaType.APPLICATION_JSON)
+					.content("{\"name\":\"Da AI\",\"status\":\"IDEA\",\"priority\":\"LOW\"}"), token))
+					.andExpect(status().isCreated())
+					.andExpect(jsonPath("$.owner.kind").value("USER"))
+					.andExpect(jsonPath("$.createdBy.kind").value("AI"))
+					.andExpect(jsonPath("$.createdBy.name").value("ai-crea-progetto"));
+		} finally {
+			mvc.perform(auth.asUser(put("/api/permissions/PROJECT_CREATE").contentType(MediaType.APPLICATION_JSON)
+				.content("{\"level\":\"ON_APPROVAL\"}"))).andExpect(status().isOk());
+		}
 	}
 
 	@Test
