@@ -26,7 +26,10 @@ final class CookieToBearerFilter extends OncePerRequestFilter {
 	@Override
 	protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
 			throws ServletException, IOException {
-		String token = hasBearerHeader(request) ? null : cookie(request);
+		// login e logout non usano il cookie: uno non valido non deve bloccarli (resterebbe l'utente chiuso fuori)
+		boolean skip = hasBearerHeader(request) || request.getRequestURI().equals("/api/auth/login")
+				|| request.getRequestURI().equals("/api/auth/logout");
+		String token = skip ? null : cookie(request);
 		chain.doFilter(token == null ? request : new BearerRequest(request, "Bearer " + token), response);
 	}
 

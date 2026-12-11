@@ -92,20 +92,24 @@ class AuthTest {
 		mvc.perform(get("/api/auth/me")).andExpect(status().isUnauthorized());
 	}
 
-	@Test
-	void me_tokenSignedWithOtherKey_returns401() throws Exception {
+	private static String forgedToken() throws Exception {
 		KeyPairGenerator g = KeyPairGenerator.getInstance("RSA");
 		g.initialize(2048);
 		KeyPair kp = g.generateKeyPair();
 		RSAKey key = new RSAKey.Builder((RSAPublicKey) kp.getPublic()).privateKey((RSAPrivateKey) kp.getPrivate())
 				.build();
 		Instant now = Instant.now();
-		String forged = new NimbusJwtEncoder(new ImmutableJWKSet<>(new JWKSet(key)))
+		return new NimbusJwtEncoder(new ImmutableJWKSet<>(new JWKSet(key)))
 				.encode(JwtEncoderParameters.from(JwsHeader.with(SignatureAlgorithm.RS256).build(),
 						JwtClaimsSet.builder().issuer("jobtracker-core").subject(UUID.randomUUID().toString())
 								.claim("kind", "USER").id(UUID.randomUUID().toString()).issuedAt(now)
 								.expiresAt(now.plus(Duration.ofDays(1))).build()))
 				.getTokenValue();
+	}
+
+	@Test
+	void me_tokenSignedWithOtherKey_returns401() throws Exception {
+		String forged = forgedToken();
 		mvc.perform(get("/api/auth/me").cookie(new Cookie("JT_SESSION", forged)))
 				.andExpect(status().isUnauthorized());
 		mvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + forged))
@@ -141,5 +145,25 @@ class AuthTest {
 	void unknownProtectedPath_returns401WithoutToken() throws Exception {
 		mvc.perform(get("/api/actors")).andExpect(status().isUnauthorized());
 		mvc.perform(get("/qualsiasi")).andExpect(status().isUnauthorized());
+	}
+
+	@Test
+	void login_withInvalidSessionCookie_works() throws Exception {
+		mvc.perform(post("/api/auth/login").cookie(new Cookie("JT_SESSION", forgedToken()))
+				.contentType(MediaType.APPLICATION_JSON).content(login(TestAuth.USERNAME, TestAuth.PASSWORD)))
+				.andExpect(status().isNoContent());
+	}
+
+	@Test
+	void logout_withInvalidSessionCookie_clearsIt() throws Exception {
+		mvc.perform(post("/api/auth/logout").cookie(new Cookie("JT_SESSION", forgedToken()),
+				new Cookie("XSRF-TOKEN", TestAuth.CSRF)).header("X-XSRF-TOKEN", TestAuth.CSRF))
+				.andExpect(status().isNoContent())
+				.andExpect(header().string("Set-Cookie", containsString("Max-Age=0")));
+	}
+
+	@Test
+	void logout_withoutCsrfToken_returns403() throws Exception {
+		mvc.perform(post("/api/auth/logout").cookie(auth.loginAsUser())).andExpect(status().isForbidden());
 	}
 }
