@@ -7,6 +7,7 @@ import org.springframework.stereotype.Service;
 
 import jobtracker.core.common.ConflictException;
 import jobtracker.core.common.NotFoundException;
+import jobtracker.core.documents.Commands.ConfirmFile;
 import jobtracker.core.documents.Commands.UploadFile;
 import jobtracker.core.documents.DocumentViews.DocumentView;
 import jobtracker.core.governance.ActionGate;
@@ -51,8 +52,8 @@ class FileService {
 		return new UploadResult(document.id(), presign.url(), presign.headers(), presign.expiresInSeconds());
 	}
 
-	/** (fuori tx) il file c'e' davvero? -> (tx) READY. Ripetibile. */
-	DocumentView confirm(UUID projectId, UUID documentId) {
+	/** (fuori tx) il file c'e' davvero? -> (tx del gate) READY, con storico. Ripetibile. */
+	DocumentView confirm(ActorRef actor, UUID projectId, UUID documentId) {
 		Document d = loadFile(projectId, documentId);
 		if (d.getFileStatus() == FileStatus.READY) {
 			return views.document(d);
@@ -60,8 +61,11 @@ class FileService {
 		if (client.head(d.getFileKey()).isEmpty()) {
 			throw new ConflictException("Upload not completed");
 		}
-		d.markReady();
-		return views.document(documents.saveAndFlush(d)); // version incrementata; conflitto -> 409
+		var result = gate.submit(actor, new ConfirmFile(projectId, documentId));
+		if (!(result instanceof GateResult.Executed e)) {
+			throw new IllegalStateException("La conferma di un file non puo' essere una proposta");
+		}
+		return (DocumentView) e.result();
 	}
 
 	DownloadResult downloadUrl(UUID projectId, UUID documentId) {

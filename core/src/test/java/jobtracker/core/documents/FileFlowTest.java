@@ -189,6 +189,35 @@ class FileFlowTest {
 	}
 
 	@Test
+	void upload_fileNameOver200_is400() throws Exception {
+		String p = createProject();
+		mvc.perform(auth.asUser(post("/api/projects/{p}/files", p).contentType(MediaType.APPLICATION_JSON)
+				.content("{\"fileName\":\"" + "a".repeat(201) + "\",\"size\":5,\"contentType\":\"a/b\"}")))
+				.andExpect(status().isBadRequest());
+	}
+
+	@Test
+	void ai_confirm_returns403_andStaysPending() throws Exception {
+		String p = createProject();
+		String d = uploadOk(p);
+		when(client.head(any())).thenReturn(Optional.of(new DocumentServiceClient.ObjectInfo(keyOf(d), 1234, "application/pdf")));
+		mvc.perform(TestAuth.asAi(post("/api/projects/{p}/files/{d}/confirm", p, d), auth.createAiToken("ai-confirm")))
+				.andExpect(status().isForbidden());
+		assertThat(documents.findById(UUID.fromString(d)).orElseThrow().getFileStatus()).isEqualTo(FileStatus.PENDING);
+	}
+
+	@Test
+	void confirm_writesHistory() throws Exception {
+		String p = createProject();
+		String d = uploadOk(p);
+		when(client.head(any())).thenReturn(Optional.of(new DocumentServiceClient.ObjectInfo(keyOf(d), 1234, "application/pdf")));
+		confirm(p, d).andExpect(status().isOk());
+		// una riga per il caricamento, una per la conferma
+		mvc.perform(auth.asUser(get("/api/projects/{p}/history", p))).andExpect(status().isOk())
+				.andExpect(jsonPath("$[?(@.action=='FILE_UPLOAD')]").value(org.hamcrest.Matchers.hasSize(2)));
+	}
+
+	@Test
 	void ai_upload_returns403() throws Exception {
 		String p = createProject();
 		String token = auth.createAiToken("ai-file");

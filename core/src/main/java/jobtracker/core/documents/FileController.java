@@ -27,7 +27,7 @@ import jobtracker.core.identity.CurrentActor;
 class FileController {
 
 	// stessi limiti del document-service: 5 GiB (PUT singolo S3), tipo MIME
-	record UploadRequest(@NotBlank @Size(max = 255) String fileName, @Positive @Max(5_368_709_120L) long size,
+	record UploadRequest(@NotBlank @Size(max = 200) String fileName, @Positive @Max(5_368_709_120L) long size,
 			@NotBlank @Pattern(regexp = "^[\\w.+-]+/[\\w.+-]+$", message = "contentType must be a MIME type") String contentType) {
 	}
 
@@ -45,7 +45,7 @@ class FileController {
 
 	@PostMapping("/{documentId}/confirm")
 	DocumentView confirm(@PathVariable UUID projectId, @PathVariable UUID documentId) {
-		return files.confirm(projectId, documentId);
+		return files.confirm(CurrentActor.get(), projectId, documentId);
 	}
 
 	@GetMapping("/{documentId}/download-url")

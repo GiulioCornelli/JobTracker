@@ -15,6 +15,10 @@ public final class Commands {
 	public record UploadFile(UUID projectId, String fileName, long size, String contentType, UUID fileKey) {
 	}
 
+	/** Conferma del caricamento (PENDING -> READY), dopo che il document-service ha trovato il file. */
+	public record ConfirmFile(UUID projectId, UUID documentId) {
+	}
+
 	public record EditDocument(UUID projectId, UUID documentId, long version, String title, String content,
 			String url) {
 	}

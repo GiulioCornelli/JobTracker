@@ -9,6 +9,7 @@ import org.springframework.stereotype.Component;
 import jobtracker.core.common.ConflictException;
 import jobtracker.core.common.ForbiddenActionException;
 import jobtracker.core.common.NotFoundException;
+import jobtracker.core.documents.Commands.ConfirmFile;
 import jobtracker.core.documents.Commands.CreateDocument;
 import jobtracker.core.documents.Commands.DeleteDocument;
 import jobtracker.core.documents.Commands.EditDocument;
@@ -91,7 +92,9 @@ final class DocumentHandlers {
 		 * Il gate chiama classify prima di leggere la tabella dei permessi, quindi qui il rifiuto vale per ogni AI
 		 * (anche per una proposta gia' salvata, in executeApproved) a prescindere dai permessi configurati.
 		 */
-		public Action classify(UploadFile c, ActorRef actor) {
+		public Action classify(UploadFile c, ActorRef actor) { return classifyUpload(actor); }
+
+		static Action classifyUpload(ActorRef actor) {
 			// shortcut: le AI non caricano file nella prima versione; da rivedere con l'MCP
 			if (actor.kind() == ActorKind.AI) {
 				throw new ForbiddenActionException("File upload is not available to AI clients");
@@ -105,12 +108,41 @@ final class DocumentHandlers {
 
 		public Outcome execute(UploadFile c, ActorRef actor) {
 			projects.requireExists(c.projectId());
-			// il titolo e' varchar(200), il nome file puo' averne 255
-			String title = c.fileName().length() > 200 ? c.fileName().substring(0, 200) : c.fileName();
-			Document d = documents.saveAndFlush(Document.pendingFile(c.projectId(), title, c.fileKey(), c.size(),
+			Document d = documents.saveAndFlush(Document.pendingFile(c.projectId(), c.fileName(), c.fileKey(), c.size(),
 					c.contentType(), actor.id(), clock.instant()));
 			var view = views.document(d);
 			return new Outcome(d.getProjectId(), TYPE, d.getId(), null, view, view);
+		}
+	}
+
+	@Component
+	static class Confirm implements ActionHandler<ConfirmFile> {
+		private final DocumentRepository documents;
+		private final DocumentViews views;
+
+		Confirm(DocumentRepository documents, DocumentViews views) {
+			this.documents = documents;
+			this.views = views;
+		}
+
+		public Class<ConfirmFile> commandType() { return ConfirmFile.class; }
+
+		/** Come il caricamento: riservata all'utente, a prescindere dai permessi. */
+		public Action classify(ConfirmFile c, ActorRef actor) { return Upload.classifyUpload(actor); }
+
+		public Target target(ConfirmFile c) { return new Target(c.projectId(), TYPE, c.documentId(), null); }
+
+		public Object currentState(ConfirmFile c) {
+			return views.document(load(documents, c.projectId(), c.documentId()));
+		}
+
+		public Outcome execute(ConfirmFile c, ActorRef actor) {
+			Document d = load(documents, c.projectId(), c.documentId());
+			var before = views.document(d);
+			d.markReady();
+			documents.saveAndFlush(d); // incrementa la version prima di costruire la vista
+			var after = views.document(d);
+			return new Outcome(d.getProjectId(), TYPE, d.getId(), before, after, after);
 		}
 	}
 
