@@ -1,0 +1,9 @@
+# Il datasource arriva da Testcontainers (@ServiceConnection)
+jobtracker:
+  jwt:
+    # Chiavi usate SOLO nei test: non sono segreti
+    private-key-location: classpath:jwt/test-only-private.pem
+    public-key-location: classpath:jwt/test-only-public.pem
+  user:
+    name: giulio
+    password: password-di-test-123

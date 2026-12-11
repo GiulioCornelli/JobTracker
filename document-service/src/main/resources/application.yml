@@ -6,16 +6,17 @@ server:
 
 spring:
   
-  servlet:
-    multipart:
-      max-file-size: 100MB
-      max-request-size: 100MB
-  
   config:    
     import:
       optional:file:.env[.properties] #permette di leggere i file .env
 
-kubo:
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+
+jobtracker:
   s3:
     endpoint: ${GARAGE_ENDPOINT}
     public-endpoint: ${GARAGE_PUBLIC_ENDPOINT:}
@@ -25,3 +26,4 @@ kubo:
     secret-key: ${GARAGE_SECRET_ACCESS_KEY}
     presign-ttl: ${PRESIGN_TTL}
     multipart-max-age: ${MULTIPART_MAX_AGE:24h}
+    cors-allowed-origins: ${CORS_ALLOWED_ORIGINS:}

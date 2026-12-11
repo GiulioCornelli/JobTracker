@@ -1,0 +1,41 @@
+spring:
+  application:
+    name: core
+  datasource:
+    url: ${CORE_DB_URL}
+    username: ${CORE_DB_USER}
+    password: ${CORE_DB_PASSWORD}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  mvc:
+    problemdetails:
+      enabled: true
+  http:
+    clients:
+      connect-timeout: 2s
+      read-timeout: 10s
+  modulith:
+    events:
+      republish-outstanding-events-on-restart: true
+
+jobtracker:
+  jwt:
+    # private-key-location / public-key-location: obbligatorie (PEM), senza l'app non parte
+    user-ttl: 7d
+    ai-ttl: 90d
+  document-service:
+    url: ${DOCUMENT_SERVICE_URL:http://localhost:9010}
+  overview:
+    stale-after: 21d
+  # user.name / user.password (JOBTRACKER_USER_NAME / JOBTRACKER_USER_PASSWORD, min 12 caratteri): obbligatorie
+
+server:
+  port: 8080
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health

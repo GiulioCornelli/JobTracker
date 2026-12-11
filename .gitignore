@@ -3,6 +3,9 @@
 .env.*
 !.env.example
 
+# --- Chiavi JWT ---
+secrets/
+
 # --- IDE ed editor ---
 .idea/
 .vscode/
