@@ -1,4 +1,27 @@
 services:
+  traefik:
+    image: traefik:${TRAEFIK_VERSION}
+    container_name: jobtracker-traefik
+    # restart: unless-stopped
+    command:
+      - --providers.docker=true
+      - --providers.docker.exposedByDefault=false
+      - --providers.docker.network=jobtracker-default
+      - --entryPoints.web.address=:80
+      # Default di Traefik v3: 60 s. Un caricamento grande verso Garage verrebbe troncato
+      - --entryPoints.web.transport.respondingTimeouts.readTimeout=1h
+      - --ping=true
+      - --api.insecure=${TRAEFIK_DASHBOARD:-false}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    ports:
+      - "${GARAGE_BIND_ADDRESS}:${TRAEFIK_HTTP_PORT}:80"
+    healthcheck:
+      test: ["CMD", "traefik", "healthcheck", "--ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
   garage:
     image: dxflrs/garage:${GARAGE_VERSION}
     container_name: jobtracker-garage   
@@ -12,6 +35,11 @@ services:
       - garage-meta:/var/lib/garage/meta
       - garage-data:/var/lib/garage/data
     networks: [default, storage]
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.garage.rule=Host(`${S3_HOST}`)
+      - traefik.http.routers.garage.entrypoints=web
+      - traefik.http.services.garage.loadbalancer.server.port=3900
     ports:
       # Per default solo in locale; per esporli cambia GARAGE_BIND_ADDRESS nel .env
       - "${GARAGE_BIND_ADDRESS}:${GARAGE_S3_PORT}:3900"   # S3 API
@@ -86,6 +114,11 @@ services:
       document-service:
         condition: service_healthy
     networks: [default, storage]
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.core.rule=Host(`${APP_HOST}`) && PathPrefix(`/api`)
+      - traefik.http.routers.core.entrypoints=web
+      - traefik.http.services.core.loadbalancer.server.port=8080
     ports:
       # Porta temporanea: la toglie la fase 3 (gateway Traefik)
       - "${GARAGE_BIND_ADDRESS}:${CORE_PORT}:8080"
@@ -106,8 +139,11 @@ services:
       timeout: 3s
       retries: 10
       start_period: 30s
+    
 
 networks:
+  default:
+      name: jobtracker-default   # nome fisso: Traefik deve sapere su quale rete raggiungere i servizi
   storage:
     internal: true
 
