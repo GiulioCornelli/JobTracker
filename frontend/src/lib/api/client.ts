@@ -22,7 +22,9 @@ function xsrfToken(): string | undefined {
 	return m ? decodeURIComponent(m[1]) : undefined;
 }
 
+// Solo l'API del core: l'header CSRF non deve mai finire su un'altra origine. Per gli URL firmati (Garage) usare fetch diretto.
 async function request(method: string, path: string, body?: unknown): Promise<Response> {
+	if (!path.startsWith('/api/')) throw new Error(`Percorso non ammesso: ${path}`);
 	const headers = new Headers({ Accept: 'application/json' });
 	if (body !== undefined) headers.set('Content-Type', 'application/json');
 	if (WRITE.has(method)) {
@@ -47,7 +49,7 @@ async function request(method: string, path: string, body?: unknown): Promise<Re
 	if (res.status === 401) {
 		// il login stesso risponde 401 per credenziali errate: lì niente redirect
 		if (!path.startsWith('/api/auth/login')) {
-			await goto(`/login?next=${location.pathname}${location.search}`);
+			await goto(`/login?next=${encodeURIComponent(location.pathname + location.search)}`);
 		}
 		throw new ApiError(401, title, detail);
 	}

@@ -1,19 +1,16 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { api, ApiError } from '../../lib/api/client';
-	import { loadSession } from '../../lib/session.svelte';
+	import { api, ApiError } from '#lib/api/client.ts';
+	import { safeNext } from '#lib/safe-next.ts';
+	import { loadSession } from '#lib/session.svelte.ts';
 
 	let username = $state('');
 	let password = $state('');
 	let error = $state('');
 	let busy = $state(false);
 
-	// next solo come percorso interno: niente redirect aperto verso altri siti
-	function target(): string {
-		const n = page.url.searchParams.get('next') ?? '/';
-		return n.startsWith('/') && !n.startsWith('//') && !n.startsWith('/login') ? n : '/';
-	}
+	const target = () => safeNext(page.url.searchParams.get('next'), location.origin);
 
 	async function submit(e: SubmitEvent) {
 		e.preventDefault();

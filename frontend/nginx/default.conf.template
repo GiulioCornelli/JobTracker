@@ -1,6 +1,6 @@
 # envsubst (immagine nginx) sostituisce solo ${S3_HOST}; __SCRIPT_HASH__ lo sostituisce il Dockerfile.
 # La CSP va ripetuta in ogni location che usa add_header (altrimenti nginx scarta quella del server).
-# script-src: l'hash è dello script inline di avvio di SvelteKit (kit.csp mode hash, vedi vite.config.ts).
+# script-src: gli hash sono degli script inline di avvio di SvelteKit (kit.csp mode hash, vedi vite.config.ts).
 server {
     listen 80;
     root /usr/share/nginx/html;

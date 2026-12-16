@@ -1,5 +1,5 @@
-import { api } from './api/client';
-import type { Actor } from './api/types';
+import { api } from '#lib/api/client.ts';
+import type { Actor } from '#lib/api/types.ts';
 
 /** Utente corrente (GET /api/auth/me); null finché non caricato o dopo l'uscita. */
 export const session = $state<{ user: Actor | null; attention: number }>({ user: null, attention: 0 });

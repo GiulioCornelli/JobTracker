@@ -3,8 +3,8 @@
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { House, FolderKanban, Bell, StickyNote, Settings, Sun, Moon, LogOut } from '@lucide/svelte';
-	import { theme } from '../theme.svelte';
-	import { session, logout } from '../session.svelte';
+	import { theme } from '#lib/theme.svelte.ts';
+	import { session, logout } from '#lib/session.svelte.ts';
 
 	let { children }: { children: Snippet } = $props();
 

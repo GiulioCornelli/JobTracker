@@ -26,6 +26,19 @@ beforeEach(() => {
 });
 
 describe('api client', () => {
+	it('rifiuta percorsi fuori da /api/ senza chiamare fetch', async () => {
+		await expect(api.send('POST', 'http://s3.localhost/x')).rejects.toThrow();
+		await expect(api.get('//evil.com/api/x')).rejects.toThrow();
+		expect(fetchMock).not.toHaveBeenCalled();
+	});
+
+	it('codifica next con i parametri di query', async () => {
+		history.pushState({}, '', '/progetti?stato=a&ordine=b');
+		reply(401);
+		await api.get('/api/projects').catch(() => {});
+		expect(goto).toHaveBeenCalledWith('/login?next=' + encodeURIComponent('/progetti?stato=a&ordine=b'));
+	});
+
 	it('POST manda X-XSRF-TOKEN uguale al cookie, GET no', async () => {
 		reply(200, { ok: 1 });
 		await api.send('POST', '/api/projects', { name: 'x' });
@@ -60,7 +73,7 @@ describe('api client', () => {
 	it('401 va al login con next e lancia', async () => {
 		reply(401);
 		await expect(api.get('/api/projects')).rejects.toBeInstanceOf(ApiError);
-		expect(goto).toHaveBeenCalledWith('/login?next=/progetti/abc');
+		expect(goto).toHaveBeenCalledWith('/login?next=%2Fprogetti%2Fabc');
 	});
 
 	it('problem+json 400 diventa ApiError con title e detail', async () => {
