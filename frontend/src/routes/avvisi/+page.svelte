@@ -10,6 +10,7 @@
 	let a = $state<Alerts | null>(null);
 	let names = $state<Record<string, string>>({});
 	let error = $state('');
+	let busy = $state(false);
 
 	async function load() {
 		try {
@@ -24,10 +25,13 @@
 	onMount(load);
 
 	async function act(id: string, verb: 'approve' | 'reject') {
+		busy = true;
+		error = '';
 		const msg = await decide(id, verb);
 		await load();
 		await refreshAttention();
 		if (msg) error = msg;
+		busy = false;
 	}
 	const title = (p: { after: unknown }) => ((p.after as { name?: string } | null)?.name ?? 'Nuovo progetto');
 </script>
@@ -66,8 +70,8 @@
 				<div class="row" data-proposal-id={p.id}>
 					<span>{title(p)} · <span class="m">{p.actor.name}</span></span>
 					<span class="acts">
-						<button class="btn" data-action="approve" data-proposal-id={p.id} onclick={() => act(p.id, 'approve')}>Crea</button>
-						<button class="btn ghost" data-action="reject" data-proposal-id={p.id} onclick={() => act(p.id, 'reject')}>Rifiuta</button>
+						<button class="btn" data-action="approve" data-proposal-id={p.id} disabled={busy} onclick={() => act(p.id, 'approve')}>Crea</button>
+						<button class="btn ghost" data-action="reject" data-proposal-id={p.id} disabled={busy} onclick={() => act(p.id, 'reject')}>Rifiuta</button>
 					</span>
 				</div>
 			{/each}

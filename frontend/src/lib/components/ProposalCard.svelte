@@ -10,13 +10,14 @@
 <div class="card prop">
 	<div class="body">
 		<div class="ptitle"><span class="pill">{p.actor.name}</span><b>{d.title}</b><span class="when">· {new Date(p.createdAt).toLocaleString('it-IT')}</span></div>
-		{#if d.kind === 'edit'}
+		{#if subject && d.kind === 'edit'}<div class="preview">{subject}</div>{/if}
+		{#if d.kind === 'edit' && d.fields?.length}
 			<div class="diff">
 				{#each d.fields ?? [] as f (f.label)}
 					<span class="k">{f.label}</span><span class="old">{f.before}</span><span class="newv">{f.after}</span>
 				{/each}
 			</div>
-		{:else if subject}
+		{:else if subject && d.kind !== 'edit'}
 			<div class="preview" class:del={d.kind === 'delete'}>{subject}</div>
 		{/if}
 	</div>

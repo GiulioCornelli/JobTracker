@@ -28,15 +28,18 @@ export function describeProposal(p: Proposal): ProposalView {
 	const b = (p.before ?? {}) as Record<string, unknown>;
 	const a = (p.after ?? {}) as Record<string, unknown>;
 	const fields = Object.keys(a)
-		.filter((k) => k in FIELD_LABEL && JSON.stringify(a[k]) !== JSON.stringify(b[k]))
+		// null = campo non toccato; dueDate "" = scadenza rimossa (è una modifica)
+		.filter((k) => k in FIELD_LABEL && a[k] != null && JSON.stringify(a[k]) !== JSON.stringify(b[k]))
 		.map((k) => ({ label: FIELD_LABEL[k], before: show(k, b[k]), after: show(k, a[k]) }));
 	return { title, kind: 'edit', fields };
 }
 
 /** Testo breve dell'elemento coinvolto (per creazioni e cancellazioni). */
 export function proposalSubject(p: Proposal): string {
-	const s = ((p.action.endsWith('_DELETE') ? p.before : p.after) ?? {}) as Record<string, unknown>;
-	return String(s.title ?? s.name ?? s.text ?? '');
+	const fromAfter = p.action.endsWith('_CREATE') || p.action === 'FILE_UPLOAD';
+	const s = ((fromAfter ? p.after : p.before) ?? {}) as Record<string, unknown>;
+	const name = String(s.fileName ?? s.title ?? s.name ?? s.text ?? '');
+	return typeof s.size === 'number' && s.fileName ? `${name} (${(s.size / 1048576).toFixed(1)} MB)` : name;
 }
 
 /** Approva/rifiuta; ritorna un messaggio d'errore ('' se ok). 409 = proposta superata. */
