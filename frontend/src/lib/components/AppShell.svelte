@@ -4,7 +4,7 @@
 	import { goto } from '$app/navigation';
 	import { House, FolderKanban, Bell, StickyNote, Settings, Sun, Moon, LogOut } from '@lucide/svelte';
 	import { theme } from '#lib/theme.svelte.ts';
-	import { session, logout } from '#lib/session.svelte.ts';
+	import { session, logout, refreshAttention } from '#lib/session.svelte.ts';
 
 	let { children }: { children: Snippet } = $props();
 
@@ -18,6 +18,12 @@
 
 	const active = (href: string) =>
 		href === '/' ? page.url.pathname === '/' : page.url.pathname.startsWith(href);
+
+	// il numero si ricarica a ogni cambio di pagina
+	$effect(() => {
+		void page.url.pathname;
+		refreshAttention();
+	});
 
 	async function exit() {
 		await logout();

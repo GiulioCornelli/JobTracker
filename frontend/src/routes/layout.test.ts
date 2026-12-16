@@ -21,6 +21,6 @@ describe('layout', () => {
 		expect(await screen.findByText('Servizio non raggiungibile')).toBeTruthy();
 		await fireEvent.click(screen.getByRole('button', { name: 'Riprova' }));
 		expect(await screen.findByText('contenuto')).toBeTruthy();
-		expect(get).toHaveBeenCalledTimes(2);
+		expect(get.mock.calls.filter(([p]) => p === '/api/auth/me')).toHaveLength(2);
 	});
 });
