@@ -30,7 +30,9 @@ esistono ancora. Servizi compose: `traefik` (unico con porte in `docker-compose.
 `docker-compose.dev.yml` aggiunge le porte di sviluppo (core 8080, database 5433, Garage admin
 3903 e web UI 3909, dashboard Traefik 8081); si attiva con `COMPOSE_FILE` nel `.env`.
 Rotte Traefik dalle etichette: `Host(APP_HOST) && PathPrefix(/api)` → core,
-`Host(S3_HOST)` → Garage. Il core legge gli header `X-Forwarded-*`
+`Host(S3_HOST)` → Garage. Regola: rotta principale di ogni servizio nelle **etichette**; middleware
+condivisi, limite ai login e rotte di prova nel **file provider** (`traefik/dynamic/`, ricaricato a
+caldo; esempi non attivi in `traefik/esempi/`). Il core usa `security-headers@file`. Il core legge gli header `X-Forwarded-*`
 (`server.forward-headers-strategy: framework`).
 
 ## Comandi
