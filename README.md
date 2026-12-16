@@ -123,7 +123,7 @@ browser / assistente AI
 | `garage` | Garage v2 | file caricati |
 | `frontend` | Svelte 5 + SvelteKit (SPA) su nginx | interfaccia web *(in arrivo)* |
 | `mcp` | Python, SDK MCP ufficiale | accesso per le AI *(in arrivo)* |
-| `traefik` | Traefik | gateway *(in arrivo)* |
+| `traefik` | Traefik v3 | gateway: unico ingresso (`localhost/api` → core, `s3.localhost` → Garage) |
 
 Principi seguiti nel codice:
 - ogni scrittura nel core passa da un unico punto, che applica i permessi dell'AI e scrive lo
@@ -141,7 +141,9 @@ Principi seguiti nel codice:
 | `core/` | il servizio principale (API, permessi, proposte, storico) |
 | `document-service/` | servizio interno per i file su Garage |
 | `garage/` | configurazione di Garage (`garage.toml`) e script di inizializzazione (`init.sh`) |
-| `docker-compose.yml` | tutti i servizi per l'esecuzione in locale |
+| `docker-compose.yml` | tutti i servizi; espone solo Traefik (porta 80) |
+| `docker-compose.dev.yml` | aggiunte per lo sviluppo: porte dirette di core, database, Garage, dashboard di Traefik |
+| `traefik/` | spiegazione della configurazione del gateway |
 | `.env.example` | modello delle variabili d'ambiente da copiare in `.env` |
 | `LICENSE` | testo della licenza AGPL-3.0 |
 
@@ -184,20 +186,41 @@ Principi seguiti nel codice:
 4. **Avvio**
    ```bash
    docker compose up -d --build
-   docker compose ps            # core e document-service: healthy
+   docker compose ps            # traefik, core e document-service: healthy
    ```
+   Con `COMPOSE_FILE=docker-compose.yml:docker-compose.dev.yml` nel `.env` (default di
+   `.env.example`) partono anche le porte di sviluppo; togliendo quella riga resta aperta solo la
+   porta 80 di Traefik, come su un server.
 
 5. **Prova**
    ```bash
-   curl -s localhost:8080/actuator/health                     # {"status":"UP"}
-   curl -s -c jar -X POST localhost:8080/api/auth/login \
+   curl -s localhost/api/auth/me -o /dev/null -w '%{http_code}\n'        # 401: il core risponde via Traefik
+   curl -s -c jar -X POST localhost/api/auth/login \
      -H 'Content-Type: application/json' -d '{"username":"…","password":"…"}' -w '%{http_code}\n'   # 204
    ```
-   Il core è pubblicato su `localhost:8080` solo fino all'arrivo di Traefik (fase 3).
    Le richieste di modifica dal browser richiedono anche l'header `X-XSRF-TOKEN` con il valore
    del cookie `XSRF-TOKEN`; le AI usano invece `Authorization: Bearer <token>`.
 
+### Indirizzi
 
+| Indirizzo | Cosa | Configurazione |
+|---|---|---|
+| `http://localhost/api/...` | API del core, passando da Traefik | sempre |
+| `http://s3.localhost` | Garage, solo per gli URL firmati | sempre |
+| `http://localhost:8080` | core diretto, con Swagger su `/swagger-ui.html` | sviluppo |
+| `localhost:5433` | database del core (psql, DBeaver) | sviluppo |
+| `http://localhost:3909` | interfaccia web di Garage | sviluppo |
+| `http://localhost:8081` | dashboard di Traefik | sviluppo |
+
+I browser e curl risolvono `*.localhost` da soli; il resolver del sistema no (vedi
+`traefik/README.md`).
+
+### Sviluppo e test
+
+```bash
+(cd core && ./mvnw test)               # serve Docker attivo (Testcontainers avvia PostgreSQL)
+(cd document-service && ./mvnw test)
+```
 
 ## API
 

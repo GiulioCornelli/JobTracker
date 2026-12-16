@@ -114,6 +114,18 @@ networks:
 Il nome automatico della rete dipende dalla cartella del progetto (es. `job-tracker_default`);
 fissandolo, il flag `--providers.docker.network` resta valido ovunque si cloni la repo.
 
+## Due configurazioni: "solo Traefik" e sviluppo
+
+`docker-compose.yml` pubblica **solo** la porta 80 di Traefik: è la configurazione da server.
+`docker-compose.dev.yml` aggiunge le porte dirette per lo sviluppo (core 8080, database 5433,
+Garage admin 3903, web UI di Garage 3909, dashboard di Traefik 8081 → 8080 nel container).
+In Docker Compose le liste `ports:` dei due file si **sommano**: per questo il file base non ha
+porte (un secondo file può aggiungerle, non toglierle).
+
+Si sceglie con il `.env`:
+- `COMPOSE_FILE=docker-compose.yml:docker-compose.dev.yml` e `TRAEFIK_DASHBOARD=true` → sviluppo;
+- senza la riga `COMPOSE_FILE` e con `TRAEFIK_DASHBOARD=false` → solo Traefik.
+
 ## Comandi utili
 
 ```bash
@@ -124,6 +136,9 @@ curl -s -o /dev/null -w '%{http_code}\n' localhost/api/auth/me   # 401: il core 
 
 ## Da sapere
 
+- Traefik instrada un container solo quando il suo healthcheck è `healthy`: subito dopo un avvio
+  `localhost/api/...` risponde **404 per qualche secondo** (il core impiega circa 8–10 s), poi
+  funziona. Non è un errore di configurazione.
 - `*.localhost` lo risolvono da soli i browser e curl, **non** il resolver del sistema: un programma
   Java o Python che deve parlare con `s3.localhost` va puntato a `127.0.0.1` con l'header
   `Host: s3.localhost`, oppure serve una riga in `/etc/hosts`.
