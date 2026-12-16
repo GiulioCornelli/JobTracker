@@ -1,0 +1,17 @@
+# Middleware condivisi (file provider). Traefik ricarica questa directory a caldo.
+http:
+  middlewares:
+    security-headers:
+      headers:
+        contentTypeNosniff: true
+        frameDeny: true
+        referrerPolicy: same-origin
+        # Quando arriva HTTPS, aggiungere qui stsSeconds
+
+    # Definito ma NON usato in sviluppo.
+    # Per attivarlo copia traefik/esempi/limite-login.yml in traefik/dynamic/
+    limite-login:
+      rateLimit:
+        average: 5
+        period: 1m
+        burst: 10

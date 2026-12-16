@@ -1,0 +1,15 @@
+# NON caricato: sta fuori dalla directory osservata.
+# Si abbina a:
+#   docker run -d --rm --name prova --network jobtracker-default traefik/whoami
+# Si abilita copiando il file in traefik/dynamic/ (poi http://prova.localhost)
+http:
+  routers:
+    prova:
+      rule: "Host(`prova.localhost`)"
+      entryPoints: [web]
+      service: prova
+  services:
+    prova:
+      loadBalancer:
+        servers:
+          - url: "http://prova:80"

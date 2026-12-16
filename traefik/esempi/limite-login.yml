@@ -1,0 +1,11 @@
+# NON caricato: sta fuori dalla directory osservata.
+# Per attivarlo copialo in traefik/dynamic/
+http:
+  routers:
+    login-limitato:
+      rule: "Path(`/api/auth/login`)"
+      entryPoints: [web]
+      # Più alta di core@docker, la cui priorità di default è la lunghezza della sua regola
+      priority: 100
+      service: core@docker
+      middlewares: [limite-login@file, security-headers@file]
