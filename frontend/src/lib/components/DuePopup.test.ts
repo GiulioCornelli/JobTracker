@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, cleanup } from '@testing-library/svelte';
+import { render, screen, cleanup, fireEvent } from '@testing-library/svelte';
 
 const get = vi.hoisted(() => vi.fn());
 vi.mock('#lib/api/client.ts', () => ({ api: { get } }));
@@ -10,6 +10,7 @@ const item = { objectiveId: 'o1', title: 'Backup', priority: 'LOW', dueDate: loc
 beforeEach(() => {
 	localStorage.clear();
 	HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.setAttribute('open', ''); };
+	HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { this.removeAttribute('open'); };
 	get.mockReset().mockResolvedValue([item]);
 });
 afterEach(cleanup);
@@ -24,6 +25,14 @@ describe('DuePopup', () => {
 		render(DuePopup);
 		await vi.waitFor(() => expect(get).toHaveBeenCalledTimes(2));
 		expect(screen.queryByRole('link', { name: /Backup/, hidden: true })).toBeNull();
+	});
+	it('il clic su una riga chiude il dialog (la shell resta montata)', async () => {
+		const { container } = render(DuePopup);
+		const link = await screen.findByRole('link', { name: /Backup/, hidden: true });
+		const dlg = container.querySelector('dialog')!;
+		expect(dlg.open).toBe(true);
+		await fireEvent.click(link);
+		expect(dlg.open).toBe(false);
 	});
 	it('non mostra nulla senza scadenze', async () => {
 		get.mockResolvedValue([]);

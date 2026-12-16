@@ -35,7 +35,7 @@
 	<ul>
 		{#each due as d (d.objectiveId)}
 			<li>
-				<a href={`/progetti/${d.projectId}#obiettivo-${d.objectiveId}`}>
+				<a href={`/progetti/${d.projectId}#obiettivo-${d.objectiveId}`} onclick={() => dlg?.close()}>
 					<span class="t">{d.title}</span>
 					<span class="p">{d.projectName}</span>
 				</a>
