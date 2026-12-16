@@ -1,0 +1,22 @@
+# Override di sviluppo: aggiunge gli accessi diretti ai servizi.
+# Si attiva con COMPOSE_FILE nel .env; senza, parte la configurazione "solo Traefik".
+services:
+  traefik:
+    ports:
+      - "${GARAGE_BIND_ADDRESS}:${TRAEFIK_DASHBOARD_PORT}:8080"   # dashboard (serve TRAEFIK_DASHBOARD=true)
+
+  core:
+    ports:
+      - "${GARAGE_BIND_ADDRESS}:${CORE_PORT}:8080"                # API e Swagger senza Traefik
+
+  core-db:
+    ports:
+      - "${GARAGE_BIND_ADDRESS}:${CORE_DB_PORT}:5432"             # psql / DBeaver
+
+  garage:
+    ports:
+      - "${GARAGE_BIND_ADDRESS}:${GARAGE_ADMIN_PORT}:3903"        # Admin API
+
+  garage-webui:
+    ports:
+      - "${GARAGE_BIND_ADDRESS}:${GARAGE_WEBUI_PORT}:3909"        # interfaccia web di Garage

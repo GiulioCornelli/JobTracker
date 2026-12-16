@@ -17,16 +17,21 @@ l'utente: non introdurre servizi, dipendenze o scelte di stack non concordate.
 ## Stato
 
 Fasi 1 e 2 del piano (`../docs/superpowers/plans/2026-12-11-job-tracker-piano.md`) fatte
-sul ramo `sviluppo`; manca lo smoke test con Garage vero. Esistono:
+su `main` (smoke test superato). Esistono:
 - `document-service/` (package `jobtracker.document`, config `jobtracker.s3`);
 - `garage/` (`garage.toml`, `init.sh` che crea layout, bucket e chiave);
 - `core/` (package `jobtracker.core`, moduli Modulith `common`, `identity`, `governance`,
   `projects`, `notes`, `documents`, `overview`; migrazioni Flyway V1–V5).
 
-Frontend, mcp e gateway non esistono ancora. Servizi compose: `garage`, `garage-webui`,
-`core-db`, `document-service` (solo sulla rete interna `storage`, nessuna porta pubblicata:
-dall'host si raggiunge con `docker compose exec document-service curl ...`), `core` (porta
-`CORE_PORT` pubblicata solo fino alla fase 3).
+Fase 3 (Traefik) fatta: `traefik/README.md` spiega la configurazione. Frontend e mcp non
+esistono ancora. Servizi compose: `traefik` (unico con porte in `docker-compose.yml`: 80),
+`garage`, `garage-webui`, `core-db`, `core`, `document-service` (solo sulla rete interna
+`storage`: dall'host si raggiunge con `docker compose exec document-service curl ...`).
+`docker-compose.dev.yml` aggiunge le porte di sviluppo (core 8080, database 5433, Garage admin
+3903 e web UI 3909, dashboard Traefik 8081); si attiva con `COMPOSE_FILE` nel `.env`.
+Rotte Traefik dalle etichette: `Host(APP_HOST) && PathPrefix(/api)` → core,
+`Host(S3_HOST)` → Garage. Il core legge gli header `X-Forwarded-*`
+(`server.forward-headers-strategy: framework`).
 
 ## Comandi
 
