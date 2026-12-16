@@ -89,14 +89,14 @@ diventa **superata** e non si può più approvare: l'AI dovrà rifarla sulla ver
 
 ## Come funzionerà nella prima versione completa
 
-Oggi l'app si usa tramite la sua API REST. La prima versione completa aggiunge:
-- **un'interfaccia web** (Svelte 5 + SvelteKit): panoramica, vista di ogni progetto con
-  obiettivi, documenti e bacheca, coda delle proposte, impostazione dei permessi e dei token
-  delle AI;
+Oggi l'app si usa dall'**interfaccia web** (Svelte 5 + SvelteKit, su `http://localhost`):
+home con i conteggi per stato e i progetti in evidenza, vista di ogni progetto con obiettivi,
+scadenze, documenti, bacheca e storico, proposte delle AI da approvare, avvisi, note generali,
+permessi e token delle AI, tema scuro o chiaro; all'apertura un popup ricorda gli obiettivi
+scaduti o in scadenza entro 3 giorni. La prima versione completa aggiunge:
 - **un server MCP** (Python): gli strumenti con cui Claude Code o altri harness leggono e
   modificano i progetti. Il server non tocca mai il database, chiama l'API dell'app con il token
   di quella AI, quindi permessi e proposte valgono anche lì;
-- **un gateway Traefik** come unico punto d'ingresso per browser, AI e file;
 - **log centralizzati** (Alloy → Loki → Grafana) per trovare gli errori di tutti i servizi in
   un unico posto.
 
@@ -121,9 +121,9 @@ browser / assistente AI
 | `document-service` | Java 25, Spring Boot 4, AWS SDK S3 | **interno**: prepara gli URL firmati per Garage e cancella i file; lo chiama solo il core |
 | `core-db` | PostgreSQL 17 | dati del core |
 | `garage` | Garage v2 | file caricati |
-| `frontend` | Svelte 5 + SvelteKit (SPA) su nginx | interfaccia web *(in arrivo)* |
+| `frontend` | Svelte 5 + SvelteKit (SPA) su nginx | interfaccia web |
 | `mcp` | Python, SDK MCP ufficiale | accesso per le AI *(in arrivo)* |
-| `traefik` | Traefik v3 | gateway: unico ingresso (`localhost/api` → core, `s3.localhost` → Garage) |
+| `traefik` | Traefik v3 | gateway: unico ingresso (`localhost` → frontend, `localhost/api` → core, `s3.localhost` → Garage) |
 
 Principi seguiti nel codice:
 - ogni scrittura nel core passa da un unico punto, che applica i permessi dell'AI e scrive lo
@@ -140,6 +140,7 @@ Principi seguiti nel codice:
 |---|---|
 | `core/` | il servizio principale (API, permessi, proposte, storico) |
 | `document-service/` | servizio interno per i file su Garage |
+| `frontend/` | interfaccia web (SvelteKit, servita da nginx; test con vitest e Playwright) |
 | `garage/` | configurazione di Garage (`garage.toml`) e script di inizializzazione (`init.sh`) |
 | `docker-compose.yml` | tutti i servizi; espone solo Traefik (porta 80) |
 | `docker-compose.dev.yml` | aggiunte per lo sviluppo: porte dirette di core, database, Garage, dashboard di Traefik |
@@ -205,7 +206,9 @@ Principi seguiti nel codice:
 
 | Indirizzo | Cosa | Configurazione |
 |---|---|---|
+| `http://localhost` | interfaccia web | sempre |
 | `http://localhost/api/...` | API del core, passando da Traefik | sempre |
+| `http://localhost:5173` | interfaccia web con ricarica a caldo (`npm run dev` in `frontend/`) | sviluppo |
 | `http://s3.localhost` | Garage, solo per gli URL firmati | sempre |
 | `http://localhost:8080` | core diretto, con Swagger su `/swagger-ui.html` | sviluppo |
 | `localhost:5433` | database del core (psql, DBeaver) | sviluppo |
@@ -220,6 +223,9 @@ I browser e curl risolvono `*.localhost` da soli; il resolver del sistema no (ve
 ```bash
 (cd core && ./mvnw test)               # serve Docker attivo (Testcontainers avvia PostgreSQL)
 (cd document-service && ./mvnw test)
+(cd frontend && npm run check && npm run test && npm run build)
+# percorso completo nel browser, con lo stack avviato e le credenziali dell'utente:
+(cd frontend && E2E_USER=… E2E_PASSWORD=… npm run e2e)
 ```
 
 ## API
@@ -244,16 +250,20 @@ proposta (**202** con `proposalId`) o vietata (**403**).
 | `GET` | `/api/projects` | utente, AI | panoramica: stato, priorità, % obiettivi fatti, ultima attività, progetto fermo |
 | `POST` | `/api/projects` | utente, AI* | crea un progetto |
 | `GET` | `/api/projects/{id}` | utente, AI | dettaglio del progetto |
-| `PATCH` | `/api/projects/{id}` | utente, AI* | modifica nome, descrizione, stato, priorità |
+| `PATCH` | `/api/projects/{id}` | utente, AI* | modifica nome, descrizione, stato, priorità, scadenza (`dueDate`, `""` la toglie) |
 | `DELETE` | `/api/projects/{id}?version=` | utente, AI* | cancella il progetto con obiettivi, note, documenti e file |
 | `GET` | `/api/projects/{id}/objectives` | utente, AI | obiettivi: prima da fare, poi fatti, per priorità |
 | `POST` | `/api/projects/{id}/objectives` | utente, AI* | crea un obiettivo |
-| `PATCH` | `/api/projects/{id}/objectives/{oid}` | utente, AI* | modifica titolo, descrizione, priorità |
+| `PATCH` | `/api/projects/{id}/objectives/{oid}` | utente, AI* | modifica titolo, descrizione, priorità, scadenza |
 | `PUT` | `/api/projects/{id}/objectives/{oid}/done` | utente, AI* | spunta / toglie la spunta |
 | `DELETE` | `/api/projects/{id}/objectives/{oid}?version=` | utente, AI* | cancella l'obiettivo |
+| `GET` | `/api/objectives/due?withinDays=3` | utente, AI | obiettivi non fatti scaduti o in scadenza (1–30 giorni) |
 | `GET` | `/api/projects/{id}/notes` | utente, AI | bacheca note, più recenti prima |
 | `POST` | `/api/projects/{id}/notes` | utente, AI* | aggiunge una nota |
 | `PATCH` / `DELETE` | `/api/projects/{id}/notes/{nid}` | utente, AI* | modifica / cancella una nota |
+| `GET` / `POST` | `/api/notes` | utente, AI* | bacheca generale, fuori dai progetti |
+| `PATCH` / `DELETE` | `/api/notes/{nid}` | utente, AI* | modifica / cancella una nota generale |
+| `PUT` | `/api/notes/{nid}/project` | utente, AI* | sposta una nota generale in un progetto |
 | `GET` | `/api/projects/{id}/documents` | utente, AI | documenti (Markdown, link, file pronti) |
 | `POST` | `/api/projects/{id}/documents` | utente, AI* | crea un documento Markdown o un link |
 | `GET` / `PATCH` / `DELETE` | `/api/projects/{id}/documents/{did}` | utente, AI* | legge / modifica / cancella un documento (per un file, lo cancella anche da Garage) |
