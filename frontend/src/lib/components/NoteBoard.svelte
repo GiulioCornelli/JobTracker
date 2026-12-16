@@ -11,6 +11,8 @@
 	let proposed = $state(false);
 	let error = $state('');
 	let toDelete = $state<Note | null>(null);
+	let editId = $state('');
+	let editText = $state('');
 
 	async function run<T>(call: () => ReturnType<typeof api.send<T>>): Promise<{ data: T } | null> {
 		error = '';
@@ -36,6 +38,12 @@
 			adding = false;
 		}
 	}
+	async function save(e: SubmitEvent, n: Note) {
+		e.preventDefault();
+		const r = await run(() => api.send<Note>('PATCH', `${base}/${n.id}`, { version: n.version, text: editText.trim() }));
+		if (r) notes = notes.map((x) => (x.id === n.id ? r.data : x));
+		if (r || proposed) editId = '';
+	}
 	async function remove() {
 		const n = toDelete;
 		toDelete = null;
@@ -56,11 +64,22 @@
 	<div class="notes">
 		{#each notes as n (n.id)}
 			<article class="card note">
-				<p>{n.text}</p>
-				<div class="by">
-					{n.author.kind === 'AI' ? n.author.name : 'Tu'} · {new Date(n.createdAt).toLocaleDateString('it-IT')}
-					<button type="button" class="link" onclick={() => (toDelete = n)}>Elimina</button>
-				</div>
+				{#if editId === n.id}
+					<form onsubmit={(e) => save(e, n)}>
+						<textarea aria-label="Modifica nota" bind:value={editText} rows="3" maxlength="10000" required></textarea>
+						<button class="btn" disabled={!editText.trim()}>Salva</button>
+						<button type="button" class="btn ghost" onclick={() => (editId = '')}>Annulla</button>
+					</form>
+				{:else}
+					<p>{n.text}</p>
+					<div class="by">
+						{n.author.kind === 'AI' ? n.author.name : 'Tu'} · {new Date(n.createdAt).toLocaleDateString('it-IT')}
+						<span>
+							<button type="button" class="link" onclick={() => { editId = n.id; editText = n.text; }}>Modifica</button>
+							<button type="button" class="link" onclick={() => (toDelete = n)}>Elimina</button>
+						</span>
+					</div>
+				{/if}
 			</article>
 		{:else}
 			<p class="empty">Nessuna nota.</p>

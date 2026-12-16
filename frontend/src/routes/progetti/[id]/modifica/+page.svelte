@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { api, ApiError } from '#lib/api/client.ts';
@@ -8,7 +7,7 @@
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
 	import ProposedToast from '#lib/components/ProposedToast.svelte';
 
-	const id = page.params.id;
+	const id = $derived(page.params.id);
 	let project = $state<Project | null>(null);
 	let error = $state('');
 	let confirming = $state(false);
@@ -23,7 +22,12 @@
 			error = 'Impossibile caricare il progetto.';
 		}
 	}
-	onMount(load);
+	$effect(() => {
+		void id;
+		project = null;
+		error = '';
+		void load();
+	});
 
 	async function remove() {
 		confirming = false;

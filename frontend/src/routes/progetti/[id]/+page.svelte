@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import { api, ApiError } from '#lib/api/client.ts';
 	import type { HistoryEntry, Note, Objective, Project, Proposal } from '#lib/api/types.ts';
@@ -9,7 +8,7 @@
 	import NoteBoard from '#lib/components/NoteBoard.svelte';
 	import History from '#lib/components/History.svelte';
 
-	const id = page.params.id;
+	const id = $derived(page.params.id);
 	const today = localToday();
 	let project = $state<Project | null>(null);
 	let objectives = $state<Objective[]>([]);
@@ -18,27 +17,39 @@
 	let pending = $state(0);
 	let error = $state('');
 	let tab = $state<'obiettivi' | 'bacheca' | 'documenti' | 'storico'>('obiettivi');
-	const highlight = page.url.hash.startsWith('#obiettivo-') ? page.url.hash.slice('#obiettivo-'.length) : '';
+	const highlight = $derived(page.url.hash.startsWith('#obiettivo-') ? page.url.hash.slice('#obiettivo-'.length) : '');
 
 	const doneCount = $derived(objectives.filter((o) => o.done).length);
 	const percent = $derived(objectives.length ? Math.round((doneCount / objectives.length) * 100) : 0);
 
-	onMount(async () => {
+	// ricarica quando cambia il progetto nell'URL; una risposta arrivata dopo il cambio si scarta
+	$effect(() => {
+		const cur = id;
+		project = null;
+		objectives = notes = history = [];
+		pending = 0;
+		error = '';
+		void load(cur);
+	});
+
+	async function load(cur: string | undefined) {
 		try {
-			const base = `/api/projects/${id}`;
-			let all: Proposal[];
-			[project, objectives, notes, history, all] = await Promise.all([
+			const base = `/api/projects/${cur}`;
+			const [p, o, n, h, all] = await Promise.all([
 				api.get<Project>(base),
 				api.get<Objective[]>(`${base}/objectives`),
 				api.get<Note[]>(`${base}/notes`),
 				api.get<HistoryEntry[]>(`${base}/history?limit=50`),
 				api.get<Proposal[]>('/api/proposals?status=PENDING')
 			]);
-			pending = all.filter((p) => p.projectId === id).length;
+			if (cur !== id) return;
+			[project, objectives, notes, history] = [p, o, n, h];
+			pending = all.filter((x) => x.projectId === cur).length;
 		} catch (e) {
+			if (cur !== id) return;
 			error = e instanceof ApiError && e.status === 404 ? 'Progetto non trovato.' : 'Impossibile caricare il progetto.';
 		}
-	});
+	}
 </script>
 
 {#if error}<p class="error" role="alert">{error}</p>{/if}

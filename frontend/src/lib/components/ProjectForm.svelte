@@ -18,9 +18,13 @@
 	let conflict = $state(false);
 	let proposed = $state(false);
 	let error = $state('');
+	// dopo la creazione il progetto esiste: non si ricrea mai
+	let created = $state('');
+	let failed = $state<string[]>([]);
 
 	async function submit(e: SubmitEvent) {
 		e.preventDefault();
+		if (created) return;
 		busy = true;
 		error = '';
 		conflict = false;
@@ -36,9 +40,16 @@
 			}
 			const id = project ? project.id : r.data.id;
 			if (!project) {
+				created = id;
 				for (const title of f.objectives.split('\n').map((t) => t.trim()).filter(Boolean)) {
-					await api.send('POST', `/api/projects/${id}/objectives`, { title, description: '', priority: 'MEDIUM', dueDate: null });
+					try {
+						const o = await api.send('POST', `/api/projects/${id}/objectives`, { title, description: '', priority: 'MEDIUM', dueDate: null });
+						if (o.kind !== 'done') failed.push(title);
+					} catch {
+						failed.push(title);
+					}
 				}
+				if (failed.length) return;
 			}
 			ondone(id);
 		} catch (err) {
@@ -54,6 +65,12 @@
 	<ConflictBanner message="Il progetto è stato modificato mentre lo stavi modificando. Le tue modifiche non sono state salvate." onreload={() => onreload?.()} />
 {/if}
 {#if proposed}<ProposedToast />{/if}
+{#if failed.length}
+	<p class="error" role="alert">
+		Progetto creato, ma questi obiettivi non sono stati creati: {failed.join(', ')}.
+		<a href={`/progetti/${created}`}>Vai al progetto</a>
+	</p>
+{/if}
 {#if error}<p class="error" role="alert">{error}</p>{/if}
 <form class="card form" onsubmit={submit}>
 	<label class="field">Nome<input bind:value={f.name} maxlength="200" required /></label>
@@ -74,7 +91,7 @@
 	{/if}
 	<div class="bar">
 		<a class="btn ghost" href={project ? `/progetti/${project.id}` : '/progetti'}>Annulla</a>
-		<button class="btn" disabled={busy || !f.name.trim()}>{project ? 'Salva modifiche' : 'Crea progetto'}</button>
+		<button class="btn" disabled={busy || !!created || !f.name.trim()}>{project ? 'Salva modifiche' : 'Crea progetto'}</button>
 	</div>
 </form>
 

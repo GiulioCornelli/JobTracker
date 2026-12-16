@@ -13,6 +13,8 @@ const obj = (over: Partial<Objective> = {}): Objective => ({
 	id: 'o1', projectId: 'p1', title: 'Configurare Traefik', description: '', priority: 'MEDIUM', done: false,
 	dueDate: null, author: actor, createdAt: '2026-12-01T00:00:00Z', version: 1, ...over
 });
+// jsdom non implementa <dialog>.showModal
+HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.open = true; };
 afterEach(() => { cleanup(); send.mockReset(); });
 
 describe('ObjectiveList', () => {
@@ -33,5 +35,23 @@ describe('ObjectiveList', () => {
 		expect(await screen.findByText(/Proposta inviata/)).toBeTruthy();
 		expect(screen.queryByRole('region', { name: 'Fatti' })).toBeNull();
 		expect((screen.getByRole('checkbox', { name: /Configurare Traefik/ }) as HTMLInputElement).checked).toBe(false);
+	});
+
+	it('elimina con conferma: DELETE con version e obiettivo rimosso', async () => {
+		send.mockResolvedValue({ kind: 'done', data: undefined });
+		render(ObjectiveList, { projectId: 'p1', objectives: [obj()], today: '2026-12-16' });
+		await fireEvent.click(screen.getByRole('button', { name: /Elimina Configurare/ }));
+		await fireEvent.click(await screen.findByRole('button', { name: 'Elimina' }));
+		expect(send).toHaveBeenCalledWith('DELETE', '/api/projects/p1/objectives/o1?version=1');
+		await vi.waitFor(() => expect(screen.queryByText('Configurare Traefik')).toBeNull());
+	});
+
+	it('elimina con risposta proposed: l\'obiettivo resta e compare l\'avviso', async () => {
+		send.mockResolvedValue({ kind: 'proposed', proposalId: 'x' });
+		render(ObjectiveList, { projectId: 'p1', objectives: [obj()], today: '2026-12-16' });
+		await fireEvent.click(screen.getByRole('button', { name: /Elimina Configurare/ }));
+		await fireEvent.click(await screen.findByRole('button', { name: 'Elimina' }));
+		expect(await screen.findByText(/Proposta inviata/)).toBeTruthy();
+		expect(screen.getByText('Configurare Traefik')).toBeTruthy();
 	});
 });

@@ -5,6 +5,7 @@
 	import { dueState, formatDue } from '#lib/dates.ts';
 	import { refreshAttention } from '#lib/session.svelte.ts';
 	import ProposedToast from './ProposedToast.svelte';
+	import ConfirmDialog from './ConfirmDialog.svelte';
 
 	let { projectId, objectives = $bindable(), today, highlight = '' }: {
 		projectId: string; objectives: Objective[]; today: string; highlight?: string;
@@ -18,11 +19,12 @@
 	let showDone = $state(false);
 	let adding = $state(false);
 	let draft = $state({ title: '', priority: 'MEDIUM' as Priority, dueDate: '' });
+	let toDelete = $state<Objective | null>(null);
 	let editId = $state('');
 	let edit = $state({ title: '', priority: 'MEDIUM' as Priority, dueDate: '' });
 
 	// Esito di una scrittura: proposta = nessun cambiamento locale, solo l'avviso.
-	async function run(call: () => ReturnType<typeof api.send<Objective>>): Promise<Objective | null> {
+	async function run(call: () => ReturnType<typeof api.send<Objective>>): Promise<{ data: Objective } | null> {
 		error = '';
 		proposed = false;
 		try {
@@ -32,7 +34,7 @@
 				return null;
 			}
 			void refreshAttention();
-			return r.data;
+			return r;
 		} catch (e) {
 			error = e instanceof ApiError ? e.message : 'Operazione non riuscita';
 			return null;
@@ -42,7 +44,7 @@
 
 	async function toggle(o: Objective, box: HTMLInputElement) {
 		const r = await run(() => api.send<Objective>('PUT', `${base}/${o.id}/done`, { version: o.version, done: !o.done }));
-		if (r) replace(r);
+		if (r) replace(r.data);
 		else box.checked = o.done; // proposta o errore: il browser l'aveva già spuntata
 	}
 	async function add(e: SubmitEvent) {
@@ -51,7 +53,7 @@
 			title: draft.title.trim(), description: '', priority: draft.priority, dueDate: draft.dueDate || null
 		}));
 		if (r) {
-			objectives = [...objectives, r];
+			objectives = [...objectives, r.data];
 			draft = { title: '', priority: 'MEDIUM', dueDate: '' };
 			adding = false;
 		}
@@ -65,8 +67,16 @@
 		const r = await run(() => api.send<Objective>('PATCH', `${base}/${o.id}`, {
 			version: o.version, title: edit.title.trim(), priority: edit.priority, dueDate: edit.dueDate
 		}));
-		if (r) replace(r);
+		if (r) replace(r.data);
 		if (r || proposed) editId = '';
+	}
+
+	async function remove() {
+		const o = toDelete;
+		toDelete = null;
+		if (o && (await run(() => api.send<Objective>('DELETE', `${base}/${o.id}?version=${o.version}`)))) {
+			objectives = objectives.filter((x) => x.id !== o.id);
+		}
 	}
 
 	$effect(() => {
@@ -98,6 +108,7 @@
 				{#if o.dueDate && !o.done}<span class="due {dueState(o.dueDate, today)}">{formatDue(o.dueDate, today)}</span>{/if}
 			</span>
 			<button type="button" class="link" onclick={() => startEdit(o)}>Modifica</button>
+			<button type="button" class="link" aria-label="Elimina {o.title}" onclick={() => (toDelete = o)}>Elimina</button>
 		{/if}
 	</li>
 {/snippet}
@@ -122,6 +133,10 @@
 		{#if showDone}<section aria-label="Fatti"><ul>{#each done as o (o.id)}{@render row(o)}{/each}</ul></section>{/if}
 	{/if}
 </section>
+
+{#if toDelete}
+	<ConfirmDialog title="Elimina obiettivo" text={`Eliminare "${toDelete.title}"?`} onconfirm={remove} oncancel={() => (toDelete = null)} />
+{/if}
 
 <style>
 	.panel { padding: 16px 18px; }

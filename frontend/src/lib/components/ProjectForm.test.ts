@@ -32,4 +32,20 @@ describe('ProjectForm', () => {
 		expect(await screen.findByRole('button', { name: /Ricarica/ })).toBeTruthy();
 		expect((screen.getByLabelText('Nome') as HTMLInputElement).value).toBe('Mio nome');
 	});
+
+	it('creazione obiettivi fallita a metà: progetto non ricreato, si segnalano gli obiettivi falliti', async () => {
+		send.mockResolvedValueOnce({ kind: 'done', data: { ...project, id: 'nuovo' } })
+			.mockResolvedValueOnce({ kind: 'done', data: {} })
+			.mockRejectedValueOnce(new Error('rete'));
+		const ondone = vi.fn();
+		render(ProjectForm, { ondone });
+		await fireEvent.input(screen.getByLabelText('Nome'), { target: { value: 'X' } });
+		await fireEvent.input(screen.getByLabelText(/Primi obiettivi/), { target: { value: 'uno\ndue' } });
+		const btn = screen.getByRole('button', { name: 'Crea progetto' }) as HTMLButtonElement;
+		await fireEvent.click(btn);
+		expect(await screen.findByText(/non sono stati creati: due/)).toBeTruthy();
+		expect(ondone).not.toHaveBeenCalled();
+		expect(btn.disabled).toBe(true);
+		expect(send.mock.calls.filter(([m, p]) => m === 'POST' && p === '/api/projects')).toHaveLength(1);
+	});
 });
