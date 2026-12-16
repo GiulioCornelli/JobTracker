@@ -43,3 +43,7 @@ venv/
 # --- Log ---
 *.log
 logs/
+
+# --- Playwright ---
+frontend/test-results/
+frontend/playwright-report/
