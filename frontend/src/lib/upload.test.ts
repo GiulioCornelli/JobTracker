@@ -49,6 +49,11 @@ describe('uploadFile', () => {
 		expect(progress).toHaveBeenCalledWith(0.5);
 		expect(r).toEqual({ kind: 'done', data: { id: 'd1' } });
 	});
+	it('non imposta gli header vietati dal browser', async () => {
+		send.mockResolvedValueOnce({ kind: 'done', data: { documentId: 'd1', uploadUrl: 'https://garage/x', headers: { 'Content-Length': '12', Host: 'g', 'x-amz-meta-x': 'y' }, expiresInSeconds: 60 } });
+		await uploadFile('p1', file());
+		expect(putHeaders).toEqual({ 'x-amz-meta-x': 'y' });
+	});
 	it('non conferma se il PUT fallisce', async () => {
 		putStatus = 403;
 		await expect(uploadFile('p1', file())).rejects.toThrow();
