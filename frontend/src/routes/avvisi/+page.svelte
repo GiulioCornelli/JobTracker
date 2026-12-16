@@ -3,14 +3,15 @@
 	import { api } from '#lib/api/client.ts';
 	import { loadAlerts, alertCount, type Alerts } from '#lib/alerts.ts';
 	import { dueState, formatDue, localToday } from '#lib/dates.ts';
-	import { session } from '#lib/session.svelte.ts';
+	import { decide } from '#lib/proposals.ts';
+	import { refreshAttention, session } from '#lib/session.svelte.ts';
 
 	const today = localToday();
 	let a = $state<Alerts | null>(null);
 	let names = $state<Record<string, string>>({});
 	let error = $state('');
 
-	onMount(async () => {
+	async function load() {
 		try {
 			a = await loadAlerts(api);
 			session.attention = alertCount(a);
@@ -19,9 +20,15 @@
 		} catch {
 			error = 'Impossibile caricare gli avvisi.';
 		}
-	});
+	}
+	onMount(load);
 
-	// azioni di creazione/rifiuto dei progetti proposti: Task 4.7
+	async function act(id: string, verb: 'approve' | 'reject') {
+		const msg = await decide(id, verb);
+		await load();
+		await refreshAttention();
+		if (msg) error = msg;
+	}
 	const title = (p: { after: unknown }) => ((p.after as { name?: string } | null)?.name ?? 'Nuovo progetto');
 </script>
 
@@ -59,9 +66,8 @@
 				<div class="row" data-proposal-id={p.id}>
 					<span>{title(p)} · <span class="m">{p.actor.name}</span></span>
 					<span class="acts">
-						<!-- da collegare in 4.7 (POST /api/proposals/{id}/approve|reject) -->
-						<button class="btn" data-action="approve" data-proposal-id={p.id} disabled>Crea</button>
-						<button class="btn ghost" data-action="reject" data-proposal-id={p.id} disabled>Rifiuta</button>
+						<button class="btn" data-action="approve" data-proposal-id={p.id} onclick={() => act(p.id, 'approve')}>Crea</button>
+						<button class="btn ghost" data-action="reject" data-proposal-id={p.id} onclick={() => act(p.id, 'reject')}>Rifiuta</button>
 					</span>
 				</div>
 			{/each}
