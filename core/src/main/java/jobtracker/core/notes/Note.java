@@ -36,6 +36,7 @@ class Note {
 		this.createdAt = createdAt;
 	}
 
+	void setProjectId(UUID projectId) { this.projectId = projectId; }
 	void setText(String text) { this.text = text; }
 
 	UUID getId() { return id; }

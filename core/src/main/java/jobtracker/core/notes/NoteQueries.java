@@ -29,4 +29,9 @@ class NoteQueries {
 		projects.requireExists(projectId);
 		return views.notes(notes.findByProjectIdOrderByCreatedAtDesc(projectId));
 	}
+
+	@Transactional(readOnly = true)
+	List<NoteView> listGeneral() {
+		return views.notes(notes.findByProjectIdIsNullOrderByCreatedAtDesc());
+	}
 }
