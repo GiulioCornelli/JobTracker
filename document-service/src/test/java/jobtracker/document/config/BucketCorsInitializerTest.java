@@ -42,6 +42,22 @@ class BucketCorsInitializerTest {
     }
 
     @Test
+    void multipleOrigins_oneRulePerOrigin() {
+        new BucketCorsInitializer(s3, props(List.of("http://localhost", "http://localhost:5173"))).run(null);
+
+        ArgumentCaptor<PutBucketCorsRequest> captor = ArgumentCaptor.forClass(PutBucketCorsRequest.class);
+        verify(s3).putBucketCors(captor.capture());
+        List<CORSRule> rules = captor.getValue().corsConfiguration().corsRules();
+        assertThat(rules).hasSize(2);
+        assertThat(rules.get(0).allowedOrigins()).containsExactly("http://localhost");
+        assertThat(rules.get(1).allowedOrigins()).containsExactly("http://localhost:5173");
+        assertThat(rules).allSatisfy(rule -> {
+            assertThat(rule.allowedMethods()).containsExactly("GET", "PUT", "HEAD");
+            assertThat(rule.exposeHeaders()).containsExactly("ETag");
+        });
+    }
+
+    @Test
     void noOrigins_skips() {
         new BucketCorsInitializer(s3, props(List.of())).run(null);
         verifyNoInteractions(s3);

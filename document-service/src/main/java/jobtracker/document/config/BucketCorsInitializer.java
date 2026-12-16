@@ -35,12 +35,15 @@ public class BucketCorsInitializer implements ApplicationRunner {
             s3Client.putBucketCors(PutBucketCorsRequest.builder()
                     .bucket(props.bucket())
                     .corsConfiguration(CORSConfiguration.builder()
-                            .corsRules(CORSRule.builder()
-                                    .allowedOrigins(props.corsAllowedOrigins())
-                                    .allowedMethods("GET", "PUT", "HEAD")
-                                    .allowedHeaders("*")
-                                    .exposeHeaders("ETag")
-                                    .build())
+                            .corsRules(props.corsAllowedOrigins().stream()
+                                    // one rule per origin: Garage joins multiple origins into one invalid header
+                                    .map(origin -> CORSRule.builder()
+                                            .allowedOrigins(origin)
+                                            .allowedMethods("GET", "PUT", "HEAD")
+                                            .allowedHeaders("*")
+                                            .exposeHeaders("ETag")
+                                            .build())
+                                    .toList())
                             .build())
                     .build());
         } catch (SdkException e) {
