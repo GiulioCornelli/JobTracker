@@ -4,6 +4,7 @@
 	import { goto } from '$app/navigation';
 	import { House, FolderKanban, Bell, StickyNote, Settings, Sun, Moon, LogOut } from '@lucide/svelte';
 	import { theme } from '#lib/theme.svelte.ts';
+	import DuePopup from '#lib/components/DuePopup.svelte';
 	import { session, logout, refreshAttention } from '#lib/session.svelte.ts';
 
 	let { children }: { children: Snippet } = $props();
@@ -54,6 +55,7 @@
 		</div>
 	</aside>
 	<main class="main">{@render children()}</main>
+	<DuePopup />
 </div>
 
 <style>

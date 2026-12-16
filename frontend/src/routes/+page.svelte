@@ -1,19 +1,15 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { api } from '#lib/api/client.ts';
-	import type { DueObjective, Note, ProjectSummary } from '#lib/api/types.ts';
+	import type { Note, ProjectSummary } from '#lib/api/types.ts';
 	import { countByStatus, pickFeatured, STATUS_LABEL } from '#lib/home.ts';
 	import { localToday } from '#lib/dates.ts';
-	import { shouldShowPopup } from '#lib/duepopup.ts';
 	import { session } from '#lib/session.svelte.ts';
 	import ProjectCard from '#lib/components/ProjectCard.svelte';
-	import DuePopup from '#lib/components/DuePopup.svelte';
 
 	const today = localToday();
 	let summaries = $state<ProjectSummary[]>([]);
 	let notes = $state<Note[]>([]);
-	let due = $state<DueObjective[]>([]);
-	let popup = $state(false);
 	let loading = $state(true);
 	let error = $state('');
 	let text = $state('');
@@ -28,9 +24,6 @@
 				api.get<ProjectSummary[]>('/api/projects'),
 				api.get<Note[]>('/api/notes')
 			]);
-			// il popup è secondario: se fallisce non blocca la home
-			due = await api.get<DueObjective[]>('/api/objectives/due?withinDays=3').catch(() => []);
-			popup = shouldShowPopup(due.length, today);
 		} catch {
 			error = 'Impossibile caricare la home.';
 		} finally {
@@ -86,8 +79,6 @@
 		{/each}
 	</ul>
 {/if}
-
-{#if popup}<DuePopup {due} {today} />{/if}
 
 <style>
 	.sub { color: var(--muted); margin: 4px 0 20px; }

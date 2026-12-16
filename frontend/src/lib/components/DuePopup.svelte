@@ -1,10 +1,26 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
+	import { api } from '#lib/api/client.ts';
 	import type { DueObjective } from '#lib/api/types.ts';
-	import { formatDue, dueState } from '#lib/dates.ts';
-	import { markPopupShown } from '#lib/duepopup.ts';
+	import { formatDue, dueState, localToday } from '#lib/dates.ts';
+	import { markPopupShown, shouldShowPopup } from '#lib/duepopup.ts';
 
-	let { due, today }: { due: DueObjective[]; today: string } = $props();
+	const today = localToday();
+	let due = $state<DueObjective[]>([]);
 	let dlg: HTMLDialogElement | undefined = $state();
+
+	// montato dalla shell: una volta per apertura dell'app, su qualunque rotta autenticata
+	onMount(async () => {
+		try {
+			const r = await api.get<DueObjective[]>('/api/objectives/due?withinDays=3');
+			if (!Array.isArray(r) || !shouldShowPopup(r.length, today)) return;
+			due = r;
+			// la data si salva subito: un clic su una riga smonta il dialog senza evento close
+			markPopupShown(today);
+		} catch {
+			/* il popup è secondario */
+		}
+	});
 
 	// il dialog nativo è modale: focus e Esc li gestisce il browser
 	$effect(() => {
@@ -12,7 +28,8 @@
 	});
 </script>
 
-<dialog bind:this={dlg} class="card" aria-labelledby="dp-t" onclose={() => markPopupShown(today)}>
+{#if due.length}
+<dialog bind:this={dlg} class="card" aria-labelledby="dp-t">
 	<h2 id="dp-t">Scadenze in arrivo</h2>
 	<p class="sub">Obiettivi non completati scaduti o in scadenza entro 3 giorni.</p>
 	<ul>
@@ -31,6 +48,7 @@
 		<button class="btn" onclick={() => dlg?.close()}>Ho capito</button>
 	</div>
 </dialog>
+{/if}
 
 <style>
 	dialog { color: var(--text); padding: 22px; width: min(480px, calc(100vw - 32px)); }
