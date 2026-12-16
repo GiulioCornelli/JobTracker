@@ -23,6 +23,7 @@
 	let url = $state('');
 	let progress = $state<number | null>(null);
 	let over = $state(false);
+	let fileInput: HTMLInputElement | undefined = $state();
 
 	const shown = $derived(docs.filter((d) => filter === 'ALL' || d.type === filter));
 
@@ -169,7 +170,8 @@
 			<progress aria-label="Avanzamento caricamento" value={progress} max="1"></progress>
 		{:else}
 			Trascina qui un file oppure
-			<label class="link">scegli<input type="file" hidden onchange={(e) => { const i = e.currentTarget; if (i.files?.length) void upload([...i.files]); i.value = ''; }} /></label>
+			<button type="button" class="link" onclick={() => fileInput?.click()}>scegli</button>
+			<input bind:this={fileInput} type="file" hidden onchange={(e) => { const i = e.currentTarget; if (i.files?.length) void upload([...i.files]); i.value = ''; }} />
 		{/if}
 	</div>
 </section>
@@ -196,5 +198,6 @@
 	.drop { margin-top: 12px; padding: 14px; text-align: center; font-size: 13px; color: var(--muted); border: 1px dashed var(--border); border-radius: 10px; }
 	.drop.over { border-color: var(--accent); background: var(--accent-soft); }
 	progress { width: 100%; }
+	.link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
 	.empty { color: var(--muted); }
 </style>

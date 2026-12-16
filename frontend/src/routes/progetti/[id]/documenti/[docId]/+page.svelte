@@ -21,8 +21,11 @@
 		error = '';
 		try {
 			doc = await api.get<ProjectDocument>(`/api/projects/${id}/documents/${docId}`);
-			title = doc.title;
-			content = doc.content ?? '';
+			// in modifica (dopo un 409) la bozza dell'utente non si butta: si aggiorna solo la versione
+			if (!editing) {
+				title = doc.title;
+				content = doc.content ?? '';
+			}
 		} catch (e) {
 			error = e instanceof ApiError && e.status === 404 ? 'Documento non trovato.' : 'Impossibile caricare il documento.';
 		}
@@ -55,7 +58,7 @@
 
 <p class="crumb"><a href={`/progetti/${id}`}>Progetto</a> / Documento</p>
 {#if error}<p class="error" role="alert">{error}</p>{/if}
-{#if conflict}<ConflictBanner message="Il documento è stato modificato mentre lo stavi modificando. Le tue modifiche non sono state salvate." onreload={load} />{/if}
+{#if conflict}<ConflictBanner message="Il documento è stato modificato mentre lo stavi modificando. Il tuo testo è ancora nell'editor: ricarica per aggiornare la versione, controlla e salva di nuovo." onreload={load} />{/if}
 {#if proposed}<ProposedToast />{/if}
 {#if doc}
 	{#if doc.type !== 'MARKDOWN'}

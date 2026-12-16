@@ -63,6 +63,10 @@ describe('uploadFile', () => {
 		await expect(uploadFile('p1', file('a'.repeat(201)))).rejects.toThrow(/200/);
 		expect(send).not.toHaveBeenCalled();
 	});
+	it('file vuoto: errore senza chiamate', async () => {
+		await expect(uploadFile('p1', new File([], 'v.txt'))).rejects.toThrow(/vuoto/);
+		expect(send).not.toHaveBeenCalled();
+	});
 	it('file troppo grande: errore senza chiamate', async () => {
 		const big = file();
 		Object.defineProperty(big, 'size', { value: 5_368_709_121 });
