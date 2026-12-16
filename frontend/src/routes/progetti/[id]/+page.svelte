@@ -7,6 +7,7 @@
 	import ObjectiveList from '#lib/components/ObjectiveList.svelte';
 	import NoteBoard from '#lib/components/NoteBoard.svelte';
 	import History from '#lib/components/History.svelte';
+	import Documents from '#lib/components/Documents.svelte';
 
 	const id = $derived(page.params.id);
 	const today = localToday();
@@ -85,8 +86,7 @@
 	<div class="grid">
 		<div class="col" class:off={tab !== 'obiettivi'}><ObjectiveList projectId={id!} bind:objectives {today} {highlight} /></div>
 		<div class="col" class:off={tab !== 'bacheca'}><NoteBoard projectId={id!} bind:notes /></div>
-		<!-- Task 4.6: sezione Documenti (pagine Markdown, link, file) -->
-		<div class="col" class:off={tab !== 'documenti'} id="documenti-slot"></div>
+		<div class="col" class:off={tab !== 'documenti'} id="documenti-slot"><Documents projectId={id!} /></div>
 		<div class="col" class:off={tab !== 'storico'}><History entries={history} /></div>
 	</div>
 {/if}
