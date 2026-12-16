@@ -15,6 +15,7 @@ import jobtracker.core.identity.ActorRef;
 import jobtracker.core.notes.Commands.CreateNote;
 import jobtracker.core.notes.Commands.DeleteNote;
 import jobtracker.core.notes.Commands.EditNote;
+import jobtracker.core.notes.Commands.MoveNote;
 import jobtracker.core.projects.ProjectCatalog;
 
 /** Handler dei comandi sulle note. Una nota di un altro progetto e' come inesistente (404). */
@@ -25,8 +26,15 @@ final class NoteHandlers {
 	private NoteHandlers() {
 	}
 
+	/** projectId null = nota generale (Spring Data lo traduce in IS NULL). */
 	static Note load(NoteRepository notes, UUID projectId, UUID id) {
 		return notes.findByIdAndProjectId(id, projectId).orElseThrow(() -> new NotFoundException("Nota non trovata"));
+	}
+
+	static void requireProject(ProjectCatalog projects, UUID projectId) {
+		if (projectId != null) {
+			projects.requireExists(projectId);
+		}
 	}
 
 	@Component
@@ -50,10 +58,10 @@ final class NoteHandlers {
 		public Target target(CreateNote c) { return new Target(c.projectId(), TYPE, null, null); }
 
 		// il controllo sta qui (prima che il gate decida) perche' una proposta su un progetto inesistente non e' approvabile
-		public Object currentState(CreateNote c) { projects.requireExists(c.projectId()); return null; }
+		public Object currentState(CreateNote c) { requireProject(projects, c.projectId()); return null; }
 
 		public Outcome execute(CreateNote c, ActorRef actor) {
-			projects.requireExists(c.projectId());
+			requireProject(projects, c.projectId());
 			Note n = notes.saveAndFlush(new Note(c.projectId(), c.text(), actor.id(), clock.instant()));
 			var view = views.note(n);
 			return new Outcome(n.getProjectId(), TYPE, n.getId(), null, view, view);
@@ -118,6 +126,44 @@ final class NoteHandlers {
 			notes.delete(n);
 			notes.flush();
 			return new Outcome(n.getProjectId(), TYPE, n.getId(), before, null, null);
+		}
+	}
+
+	@Component
+	static class Move implements ActionHandler<MoveNote> {
+		private final NoteRepository notes;
+		private final ProjectCatalog projects;
+		private final NoteViews views;
+
+		Move(NoteRepository notes, ProjectCatalog projects, NoteViews views) {
+			this.notes = notes;
+			this.projects = projects;
+			this.views = views;
+		}
+
+		public Class<MoveNote> commandType() { return MoveNote.class; }
+
+		public Action classify(MoveNote c, ActorRef actor) { return Action.NOTE_EDIT; }
+
+		public Target target(MoveNote c) { return new Target(null, TYPE, c.noteId(), c.version()); }
+
+		public Object currentState(MoveNote c) {
+			projects.requireExists(c.toProjectId());
+			return views.note(load(notes, null, c.noteId()));
+		}
+
+		public Outcome execute(MoveNote c, ActorRef actor) {
+			projects.requireExists(c.toProjectId());
+			Note n = load(notes, null, c.noteId());
+			if (n.getVersion() != c.version()) {
+				throw new ConflictException("Versione superata: ricarica l'elemento");
+			}
+			var before = views.note(n);
+			n.setProjectId(c.toProjectId());
+			notes.saveAndFlush(n);
+			var after = views.note(n);
+			// lo storico va al progetto di destinazione
+			return new Outcome(c.toProjectId(), TYPE, n.getId(), before, after, after);
 		}
 	}
 }

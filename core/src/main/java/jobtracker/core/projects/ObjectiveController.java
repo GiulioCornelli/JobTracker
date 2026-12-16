@@ -1,5 +1,6 @@
 package jobtracker.core.projects;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
@@ -34,11 +35,12 @@ import jobtracker.core.projects.Views.ObjectiveView;
 class ObjectiveController {
 
 	record CreateRequest(@NotBlank @Size(max = 200) String title, @Size(max = 20000) String description,
-			@NotNull Priority priority) {
+			@NotNull Priority priority, LocalDate dueDate) {
 	}
 
 	record EditRequest(@NotNull Long version, @Size(min = 1, max = 200) String title,
-			@Size(max = 20000) String description, Priority priority) {
+			@Size(max = 20000) String description, Priority priority,
+			String dueDate) {
 	}
 
 	record DoneRequest(@NotNull Long version, @NotNull Boolean done) {
@@ -60,14 +62,14 @@ class ObjectiveController {
 	@PostMapping
 	ResponseEntity<Object> create(@PathVariable UUID projectId, @Valid @RequestBody CreateRequest r) {
 		return GateResponse.of(gate.submit(CurrentActor.get(),
-				new CreateObjective(projectId, r.title(), r.description(), r.priority())), HttpStatus.CREATED);
+				new CreateObjective(projectId, r.title(), r.description(), r.priority(), r.dueDate())), HttpStatus.CREATED);
 	}
 
 	@PatchMapping("/{objectiveId}")
 	ResponseEntity<Object> edit(@PathVariable UUID projectId, @PathVariable UUID objectiveId,
 			@Valid @RequestBody EditRequest r) {
 		return GateResponse.of(gate.submit(CurrentActor.get(),
-				new EditObjective(projectId, objectiveId, r.version(), r.title(), r.description(), r.priority())),
+				new EditObjective(projectId, objectiveId, r.version(), r.title(), r.description(), r.priority(), DueDates.check(r.dueDate()))),
 				HttpStatus.OK);
 	}
 

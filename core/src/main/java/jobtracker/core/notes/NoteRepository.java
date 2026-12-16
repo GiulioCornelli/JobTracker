@@ -10,5 +10,7 @@ interface NoteRepository extends JpaRepository<Note, UUID> {
 
 	Optional<Note> findByIdAndProjectId(UUID id, UUID projectId);
 
+	List<Note> findByProjectIdIsNullOrderByCreatedAtDesc();
+
 	List<Note> findByProjectIdOrderByCreatedAtDesc(UUID projectId);
 }

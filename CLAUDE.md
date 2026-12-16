@@ -21,15 +21,17 @@ su `main` (smoke test superato). Esistono:
 - `document-service/` (package `jobtracker.document`, config `jobtracker.s3`);
 - `garage/` (`garage.toml`, `init.sh` che crea layout, bucket e chiave);
 - `core/` (package `jobtracker.core`, moduli Modulith `common`, `identity`, `governance`,
-  `projects`, `notes`, `documents`, `overview`; migrazioni Flyway V1–V5).
+  `projects`, `notes`, `documents`, `overview`; migrazioni Flyway V1–V7).
 
-Fase 3 (Traefik) fatta: `traefik/README.md` spiega la configurazione. Frontend e mcp non
-esistono ancora. Servizi compose: `traefik` (unico con porte in `docker-compose.yml`: 80),
+Fase 3 (Traefik) fatta: `traefik/README.md` spiega la configurazione. Fase 4 (frontend) fatta
+sul ramo `sviluppo` (core: migrazioni V6 scadenze, V7 note generali). mcp non esiste ancora.
+Servizi compose: `traefik` (unico con porte in `docker-compose.yml`: 80), `frontend`,
 `garage`, `garage-webui`, `core-db`, `core`, `document-service` (solo sulla rete interna
 `storage`: dall'host si raggiunge con `docker compose exec document-service curl ...`).
 `docker-compose.dev.yml` aggiunge le porte di sviluppo (core 8080, database 5433, Garage admin
 3903 e web UI 3909, dashboard Traefik 8081); si attiva con `COMPOSE_FILE` nel `.env`.
-Rotte Traefik dalle etichette: `Host(APP_HOST) && PathPrefix(/api)` → core,
+Rotte Traefik dalle etichette: `Host(APP_HOST)` → frontend, `Host(APP_HOST) && PathPrefix(/api)` → core
+(vince la regola più lunga),
 `Host(S3_HOST)` → Garage. Regola: rotta principale di ogni servizio nelle **etichette**; middleware
 condivisi, limite ai login e rotte di prova nel **file provider** (`traefik/dynamic/`, ricaricato a
 caldo; esempi non attivi in `traefik/esempi/`). Il core usa `security-headers@file`. Il core legge gli header `X-Forwarded-*`
@@ -58,6 +60,19 @@ Config in `core/src/main/resources/application.yml`; porta 8080. I test usano ch
 di prova (`core/src/test/resources/jwt/test-only-*.pem`) e gli helper `@IntegrationTest`,
 `TestAuth` (login utente, token AI), `MutableClock`. `ModularityTest` verifica i confini
 tra moduli: non deve mai diventare rosso.
+
+frontend (`frontend/`, Node LTS, SvelteKit SPA con adapter-static, Svelte 5 rune, TypeScript;
+import interni `#lib/...` con estensione; stile in CSS puro con token in `src/app.css`):
+```bash
+cd frontend
+npm run dev                         # 5173, proxy di /api verso http://localhost (serve lo stack avviato)
+npm run check && npm run test && npm run build
+E2E_USER=… E2E_PASSWORD=… npm run e2e   # Playwright contro http://localhost (desktop e 390×844)
+```
+Tutte le chiamate al core passano da `src/lib/api/client.ts` (CSRF, 401 → login, 409 →
+`ConflictError`, 202 → proposta, mai mostrata come fatta). Il Markdown passa sempre da
+`src/lib/markdown.ts` (marked → DOMPurify). La CSP sta in `frontend/nginx/default.conf.template`;
+il `Dockerfile` ci scrive gli hash degli script della build.
 
 Infrastruttura (dalla radice, usa `.env` della radice; copia da `.env.example`):
 ```bash
