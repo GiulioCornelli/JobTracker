@@ -48,7 +48,7 @@ async function request(method: string, path: string, body?: unknown): Promise<Re
 	}
 	if (res.status === 401) {
 		// il login stesso risponde 401 per credenziali errate: lì niente redirect
-		if (!path.startsWith('/api/auth/login')) {
+		if (!path.startsWith('/api/auth/login') && !location.pathname.startsWith('/login')) {
 			await goto(`/login?next=${encodeURIComponent(location.pathname + location.search)}`);
 		}
 		throw new ApiError(401, title, detail);

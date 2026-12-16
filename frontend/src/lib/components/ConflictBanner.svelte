@@ -4,7 +4,7 @@
 
 <div class="conflict" role="alert">
 	<span>{message}</span>
-	<button type="button" class="btn ghost" onclick={onreload}>Ricarica e riapplica</button>
+	<button type="button" class="btn ghost" onclick={onreload}>Ricarica</button>
 </div>
 
 <style>

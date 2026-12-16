@@ -89,7 +89,9 @@
 			padding: 6px 8px; border-right: 0; border-top: 1px solid var(--border); background: var(--surface);
 			justify-content: space-around;
 		}
-		.brand, .label { display: none; }
+		.brand { display: none; }
+		/* visually hidden: il nome resta nell'albero di accessibilità */
+		.label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 		.foot { margin-top: 0; flex-direction: row; }
 		nav { flex-direction: row; justify-content: space-around; flex: 1; }
 		.nav { width: auto; justify-content: center; padding: 10px 14px; position: relative; }

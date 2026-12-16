@@ -18,4 +18,8 @@ describe('renderMarkdown', () => {
 		expect(h).toContain('rel="noopener noreferrer"');
 		expect(h).toContain('target="_blank"');
 	});
+	it('toglie style e form/input', () => {
+		const h = renderMarkdown('<style>body{display:none}</style>\n\n<form><input type=password></form>');
+		expect(h).not.toMatch(/<(style|form|input|button|textarea|select)/);
+	});
 });

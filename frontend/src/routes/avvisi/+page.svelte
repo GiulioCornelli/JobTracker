@@ -4,6 +4,7 @@
 	import { loadAlerts, alertCount, type Alerts } from '#lib/alerts.ts';
 	import { dueState, formatDue, localToday } from '#lib/dates.ts';
 	import { decide } from '#lib/proposals.ts';
+	import ProposalCard from '#lib/components/ProposalCard.svelte';
 	import { refreshAttention, session } from '#lib/session.svelte.ts';
 
 	const today = localToday();
@@ -81,7 +82,7 @@
 	{#if a.noteGenerali.length}
 		<section class="card g"><h2>Note generali proposte dalle AI <span class="n">{a.noteGenerali.length}</span></h2>
 			{#each a.noteGenerali as p (p.id)}
-				<div class="row"><span>{p.action === 'NOTE_CREATE' ? 'Nuova nota' : 'Modifica nota'} · <span class="m">{p.actor.name}</span></span><a href="/note">Apri ›</a></div>
+				<ProposalCard {p} {busy} ondecide={(v) => act(p.id, v)} />
 			{/each}
 		</section>
 	{/if}

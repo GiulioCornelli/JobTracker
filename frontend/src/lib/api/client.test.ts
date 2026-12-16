@@ -39,6 +39,13 @@ describe('api client', () => {
 		expect(goto).toHaveBeenCalledWith('/login?next=' + encodeURIComponent('/progetti?stato=a&ordine=b'));
 	});
 
+	it('su /login un 401 non rifà il redirect (next non diventa /login)', async () => {
+		history.pushState({}, '', '/login?next=%2Fprogetti');
+		reply(401);
+		await api.get('/api/projects').catch(() => {});
+		expect(goto).not.toHaveBeenCalled();
+	});
+
 	it('POST manda X-XSRF-TOKEN uguale al cookie, GET no', async () => {
 		reply(200, { ok: 1 });
 		await api.send('POST', '/api/projects', { name: 'x' });

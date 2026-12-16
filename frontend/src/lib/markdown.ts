@@ -14,5 +14,5 @@ const md = new Marked({ tokenizer: { html: () => undefined } });
 
 /** Markdown (anche di un'AI) -> HTML sicuro: sempre marked poi DOMPurify. */
 export function renderMarkdown(src: string): string {
-	return DOMPurify.sanitize(md.parse(src, { async: false }));
+	return DOMPurify.sanitize(md.parse(src, { async: false }), { FORBID_TAGS: ['style', 'form', 'input', 'button', 'textarea', 'select'] });
 }
