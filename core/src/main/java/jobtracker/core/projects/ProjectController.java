@@ -1,5 +1,6 @@
 package jobtracker.core.projects;
 
+import java.time.LocalDate;
 import java.util.UUID;
 
 import org.springframework.http.HttpStatus;
@@ -31,11 +32,12 @@ import jobtracker.core.projects.Views.ProjectView;
 class ProjectController {
 
 	record CreateRequest(@NotBlank @Size(max = 200) String name, @Size(max = 20000) String description,
-			@NotNull ProjectStatus status, @NotNull Priority priority) {
+			@NotNull ProjectStatus status, @NotNull Priority priority, LocalDate dueDate) {
 	}
 
 	record EditRequest(@NotNull Long version, @Size(min = 1, max = 200) String name,
-			@Size(max = 20000) String description, ProjectStatus status, Priority priority) {
+			@Size(max = 20000) String description, ProjectStatus status, Priority priority,
+			String dueDate) {
 	}
 
 	private final ActionGate gate;
@@ -49,7 +51,7 @@ class ProjectController {
 	@PostMapping
 	ResponseEntity<Object> create(@Valid @RequestBody CreateRequest r) {
 		return GateResponse.of(gate.submit(CurrentActor.get(),
-				new CreateProject(r.name(), r.description(), r.status(), r.priority())), HttpStatus.CREATED);
+				new CreateProject(r.name(), r.description(), r.status(), r.priority(), r.dueDate())), HttpStatus.CREATED);
 	}
 
 	@GetMapping("/{id}")
@@ -60,7 +62,7 @@ class ProjectController {
 	@PatchMapping("/{id}")
 	ResponseEntity<Object> edit(@PathVariable UUID id, @Valid @RequestBody EditRequest r) {
 		return GateResponse.of(gate.submit(CurrentActor.get(),
-				new EditProject(id, r.version(), r.name(), r.description(), r.status(), r.priority())), HttpStatus.OK);
+				new EditProject(id, r.version(), r.name(), r.description(), r.status(), r.priority(), DueDates.check(r.dueDate()))), HttpStatus.OK);
 	}
 
 	@DeleteMapping("/{id}")

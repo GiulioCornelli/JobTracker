@@ -29,6 +29,7 @@ jobtracker:
     url: ${DOCUMENT_SERVICE_URL:http://localhost:9010}
   overview:
     stale-after: 21d
+    zone: Europe/Rome
   # user.name / user.password (JOBTRACKER_USER_NAME / JOBTRACKER_USER_PASSWORD, min 12 caratteri): obbligatorie
 
 server:

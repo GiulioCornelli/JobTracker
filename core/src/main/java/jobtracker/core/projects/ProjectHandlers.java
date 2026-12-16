@@ -62,7 +62,7 @@ final class ProjectHandlers {
 		public Outcome execute(CreateProject c, ActorRef actor) {
 			// il proprietario e' sempre l'utente, anche se crea l'AI
 			UUID owner = actor.kind() == ActorKind.USER ? actor.id() : actors.userId();
-			Project p = projects.saveAndFlush(new Project(c.name(), c.description(), c.status(), c.priority(), owner,
+			Project p = projects.saveAndFlush(new Project(c.name(), c.description(), c.status(), c.priority(), c.dueDate(), owner,
 					actor.id(), clock.instant()));
 			var view = views.project(p);
 			return new Outcome(p.getId(), TYPE, p.getId(), null, view, view);
@@ -91,7 +91,7 @@ final class ProjectHandlers {
 			Project p = load(projects, c.projectId());
 			checkVersion(p.getVersion(), c.version());
 			var before = views.project(p);
-			p.update(c.name(), c.description(), c.status(), c.priority());
+			p.update(c.name(), c.description(), c.status(), c.priority(), c.dueDate());
 			projects.saveAndFlush(p); // incrementa la version prima di costruire la vista
 			var after = views.project(p);
 			return new Outcome(p.getId(), TYPE, p.getId(), before, after, after);

@@ -15,6 +15,11 @@ public class MutableClock extends Clock {
 		offset = offset.plus(d);
 	}
 
+	/** Porta l'orologio a un istante assoluto (l'orologio continua poi a scorrere); {@link #reset()} torna al reale. */
+	public void set(Instant instant) {
+		offset = Duration.between(Instant.now(), instant);
+	}
+
 	public void reset() {
 		offset = Duration.ZERO;
 	}

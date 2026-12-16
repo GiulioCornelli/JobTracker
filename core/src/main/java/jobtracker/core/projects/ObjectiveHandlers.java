@@ -92,7 +92,7 @@ final class ObjectiveHandlers {
 		public Outcome execute(CreateObjective c, ActorRef actor) {
 			ProjectHandlers.load(projects, c.projectId());
 			Objective o = objectives.saveAndFlush(
-					new Objective(c.projectId(), c.title(), c.description(), c.priority(), actor.id(), clock.instant()));
+					new Objective(c.projectId(), c.title(), c.description(), c.priority(), c.dueDate(), actor.id(), clock.instant()));
 			var view = views.objective(o);
 			return new Outcome(o.getProjectId(), TYPE, o.getId(), null, view, view);
 		}
@@ -114,7 +114,7 @@ final class ObjectiveHandlers {
 		UUID projectId(EditObjective c) { return c.projectId(); }
 		UUID objectiveId(EditObjective c) { return c.objectiveId(); }
 		long version(EditObjective c) { return c.version(); }
-		void apply(EditObjective c, Objective o) { o.update(c.title(), c.description(), c.priority()); }
+		void apply(EditObjective c, Objective o) { o.update(c.title(), c.description(), c.priority(), c.dueDate()); }
 	}
 
 	@Component

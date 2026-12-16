@@ -1,6 +1,7 @@
 package jobtracker.core.projects;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.UUID;
 
 import jakarta.persistence.Column;
@@ -23,6 +24,8 @@ class Project {
 	private ProjectStatus status;
 	@Enumerated(EnumType.STRING)
 	private Priority priority;
+	@Column(name = "due_date")
+	private LocalDate dueDate;
 	@Column(name = "owner_id")
 	private UUID ownerId;
 	@Column(name = "created_by")
@@ -35,8 +38,9 @@ class Project {
 	protected Project() {
 	}
 
-	Project(String name, String description, ProjectStatus status, Priority priority, UUID ownerId, UUID createdBy,
-			Instant createdAt) {
+	Project(String name, String description, ProjectStatus status, Priority priority, LocalDate dueDate, UUID ownerId,
+			UUID createdBy, Instant createdAt) {
+		this.dueDate = dueDate;
 		this.id = UUID.randomUUID();
 		this.name = name;
 		this.description = description;
@@ -48,7 +52,8 @@ class Project {
 	}
 
 	/** Campi null = invariati; description vuota = la svuota. */
-	void update(String name, String description, ProjectStatus status, Priority priority) {
+	void update(String name, String description, ProjectStatus status, Priority priority, String dueDate) {
+		this.dueDate = DueDates.apply(this.dueDate, dueDate);
 		if (name != null) this.name = name;
 		if (description != null) this.description = description.isEmpty() ? null : description;
 		if (status != null) this.status = status;
@@ -60,6 +65,7 @@ class Project {
 	String getDescription() { return description; }
 	ProjectStatus getStatus() { return status; }
 	Priority getPriority() { return priority; }
+	LocalDate getDueDate() { return dueDate; }
 	UUID getOwnerId() { return ownerId; }
 	UUID getCreatedBy() { return createdBy; }
 	Instant getCreatedAt() { return createdAt; }
