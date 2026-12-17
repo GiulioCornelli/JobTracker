@@ -26,10 +26,11 @@ su `main` (smoke test superato). Esistono:
 Fase 3 (Traefik) fatta: `traefik/README.md` spiega la configurazione. Fase 4 (frontend) fatta
 sul ramo `sviluppo` (core: migrazioni V6 scadenze, V7 note generali). mcp non esiste ancora.
 Servizi compose: `traefik` (unico con porte in `docker-compose.yml`: 80), `frontend`,
-`garage`, `garage-webui`, `core-db`, `core`, `document-service` (solo sulla rete interna
+`garage`, `core-db`, `core`, `document-service` (solo sulla rete interna
 `storage`: dall'host si raggiunge con `docker compose exec document-service curl ...`).
 `docker-compose.dev.yml` aggiunge le porte di sviluppo (core 8080, database 5433, Garage admin
-3903 e web UI 3909, dashboard Traefik 8081); si attiva con `COMPOSE_FILE` nel `.env`.
+3903, dashboard Traefik 8081) e il servizio `garage-webui` (porta 3909, solo in sviluppo);
+si attiva con `COMPOSE_FILE` nel `.env`.
 Rotte Traefik dalle etichette: `Host(APP_HOST)` → frontend, `Host(APP_HOST) && PathPrefix(/api)` → core
 (vince la regola più lunga),
 `Host(S3_HOST)` → Garage. Regola: rotta principale di ogni servizio nelle **etichette**; middleware
@@ -77,7 +78,7 @@ il `Dockerfile` ci scrive gli hash degli script della build.
 Infrastruttura (dalla radice, usa `.env` della radice; copia da `.env.example`):
 ```bash
 docker compose up -d garage && ./garage/init.sh   # prima volta: poi copia le chiavi nel .env
-# prima volta: chiavi JWT del core in ./secrets/jwt (comandi in .env.example); senza, il core non parte
+./genera-segreti.sh                                # prima volta: chiavi JWT del core in ./secrets/jwt; senza, il core non parte
 docker compose up -d --build
 ```
 Il core legge anche `JOBTRACKER_USER_NAME` / `JOBTRACKER_USER_PASSWORD` (utente creato o
@@ -111,4 +112,4 @@ Spring Boot 4, Spring Modulith → PostgreSQL), mcp (Python). Log: Alloy → Lok
 ## Segreti
 
 `.env` (radice e `document-service/`) e `secrets/` (chiavi JWT) contengono segreti e sono
-ignorati da git: modifica solo i `.env.example`.
+ignorati da git: modifica solo i `.env.example`. Guida utente all'installazione: `INSTALLAZIONE.md`.

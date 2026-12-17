@@ -146,79 +146,16 @@ Principi seguiti nel codice:
 | `docker-compose.dev.yml` | aggiunte per lo sviluppo: porte dirette di core, database, Garage, dashboard di Traefik |
 | `traefik/` | spiegazione della configurazione del gateway |
 | `.env.example` | modello delle variabili d'ambiente da copiare in `.env` |
+| `genera-segreti.sh` | crea le chiavi JWT del core in `secrets/jwt` |
+| `INSTALLAZIONE.md` | guida all'installazione |
 | `LICENSE` | testo della licenza AGPL-3.0 |
 
 ## Installazione
 
-### Requisiti
+La guida passo passo (requisiti, configurazione, chiavi, Garage, avvio, controlli, indirizzi,
+aggiornamento) è in [INSTALLAZIONE.md](INSTALLAZIONE.md).
 
-- Docker con Docker Compose v2
-- `openssl` (per generare segreti e chiavi)
-- Solo per sviluppare: Java 25 (Maven arriva con il wrapper `./mvnw`)
-
-### Passi (dalla cartella della repo)
-
-1. **Configurazione**
-   ```bash
-   cp .env.example .env
-   ```
-   Compila il `.env` seguendo i commenti: segreti di Garage (`openssl rand -hex 32`,
-   `openssl rand -base64 32`), password del database, e il tuo utente
-   `JOBTRACKER_USER_NAME` / `JOBTRACKER_USER_PASSWORD` (da 12 caratteri a 72 byte).
-   Il `.env` è ignorato da git: non committarlo.
-
-2. **Garage** (la prima volta)
-   ```bash
-   docker compose up -d garage
-   ./garage/init.sh
-   ```
-   Copia nel `.env` `GARAGE_ACCESS_KEY_ID` e `GARAGE_SECRET_ACCESS_KEY` stampate alla fine
-   (la secret si vede solo questa volta).
-
-3. **Chiavi JWT del core** (la prima volta; senza, il core non parte)
-   ```bash
-   mkdir -p secrets/jwt
-   openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 -out secrets/jwt/private.pem
-   openssl rsa -pubout -in secrets/jwt/private.pem -out secrets/jwt/public.pem
-   chmod 644 secrets/jwt/*.pem
-   ```
-   `secrets/` è ignorata da git. Rigenerando le chiavi, i token delle AI vanno ricreati.
-
-4. **Avvio**
-   ```bash
-   docker compose up -d --build
-   docker compose ps            # traefik, core e document-service: healthy
-   ```
-   Con `COMPOSE_FILE=docker-compose.yml:docker-compose.dev.yml` nel `.env` (default di
-   `.env.example`) partono anche le porte di sviluppo; togliendo quella riga resta aperta solo la
-   porta 80 di Traefik, come su un server.
-
-5. **Prova**
-   ```bash
-   curl -s localhost/api/auth/me -o /dev/null -w '%{http_code}\n'        # 401: il core risponde via Traefik
-   curl -s -c jar -X POST localhost/api/auth/login \
-     -H 'Content-Type: application/json' -d '{"username":"…","password":"…"}' -w '%{http_code}\n'   # 204
-   ```
-   Le richieste di modifica dal browser richiedono anche l'header `X-XSRF-TOKEN` con il valore
-   del cookie `XSRF-TOKEN`; le AI usano invece `Authorization: Bearer <token>`.
-
-### Indirizzi
-
-| Indirizzo | Cosa | Configurazione |
-|---|---|---|
-| `http://localhost` | interfaccia web | sempre |
-| `http://localhost/api/...` | API del core, passando da Traefik | sempre |
-| `http://localhost:5173` | interfaccia web con ricarica a caldo (`npm run dev` in `frontend/`) | sviluppo |
-| `http://s3.localhost` | Garage, solo per gli URL firmati | sempre |
-| `http://localhost:8080` | core diretto, con Swagger su `/swagger-ui.html` | sviluppo |
-| `localhost:5433` | database del core (psql, DBeaver) | sviluppo |
-| `http://localhost:3909` | interfaccia web di Garage | sviluppo |
-| `http://localhost:8081` | dashboard di Traefik | sviluppo |
-
-I browser e curl risolvono `*.localhost` da soli; il resolver del sistema no (vedi
-`traefik/README.md`).
-
-### Sviluppo e test
+## Sviluppo e test
 
 ```bash
 (cd core && ./mvnw test)               # serve Docker attivo (Testcontainers avvia PostgreSQL)
