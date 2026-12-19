@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jobtracker.core.common.NotFoundException;
@@ -34,10 +35,10 @@ class AuthController {
 	}
 
 	@PostMapping("/login")
-	ResponseEntity<?> login(@Valid @RequestBody LoginRequest req) {
+	ResponseEntity<?> login(@Valid @RequestBody LoginRequest req, HttpServletRequest request) {
 		return identity.login(req.username(), req.password()).<ResponseEntity<?>>map(t -> ResponseEntity.noContent()
 				.header(HttpHeaders.SET_COOKIE,
-						cookie(t.token(), Duration.between(clock.instant(), t.expiresAt())).toString())
+						cookie(t.token(), Duration.between(clock.instant(), t.expiresAt()), request.isSecure()).toString())
 				.build()).orElseGet(() -> {
 					// stesso corpo per utente inesistente e password errata
 					org.springframework.http.ProblemDetail p = org.springframework.http.ProblemDetail
@@ -48,8 +49,8 @@ class AuthController {
 	}
 
 	@PostMapping("/logout")
-	ResponseEntity<Void> logout() {
-		return ResponseEntity.noContent().header(HttpHeaders.SET_COOKIE, cookie("", Duration.ZERO).toString()).build();
+	ResponseEntity<Void> logout(HttpServletRequest request) {
+		return ResponseEntity.noContent().header(HttpHeaders.SET_COOKIE, cookie("", Duration.ZERO, request.isSecure()).toString()).build();
 	}
 
 	@GetMapping("/me")
@@ -58,8 +59,9 @@ class AuthController {
 				.orElseThrow(() -> new BadCredentialsException("Attore inesistente"));
 	}
 
-	private static ResponseCookie cookie(String value, Duration maxAge) {
-		return ResponseCookie.from(CookieToBearerFilter.COOKIE, value).httpOnly(true).secure(true)
+	// Secure solo in HTTPS (X-Forwarded-Proto da Traefik): in HTTP il browser scarterebbe il cookie
+	private static ResponseCookie cookie(String value, Duration maxAge, boolean secure) {
+		return ResponseCookie.from(CookieToBearerFilter.COOKIE, value).httpOnly(true).secure(secure)
 				.sameSite("Strict").path("/api").maxAge(maxAge).build();
 	}
 }

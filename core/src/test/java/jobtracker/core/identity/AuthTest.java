@@ -1,6 +1,7 @@
 package jobtracker.core.identity;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -62,9 +63,24 @@ class AuthTest {
 				.andExpect(status().isNoContent())
 				.andExpect(header().string("Set-Cookie", containsString("JT_SESSION=")))
 				.andExpect(header().string("Set-Cookie", containsString("HttpOnly")))
-				.andExpect(header().string("Set-Cookie", containsString("Secure")))
 				.andExpect(header().string("Set-Cookie", containsString("SameSite=Strict")))
 				.andExpect(header().string("Set-Cookie", containsString("Path=/api")));
+	}
+
+	@Test
+	void login_overHttps_cookieIsSecure() throws Exception {
+		mvc.perform(post("/api/auth/login").header("X-Forwarded-Proto", "https")
+				.contentType(MediaType.APPLICATION_JSON).content(login(TestAuth.USERNAME, TestAuth.PASSWORD)))
+				.andExpect(status().isNoContent())
+				.andExpect(header().string("Set-Cookie", containsString("Secure")));
+	}
+
+	@Test
+	void login_overPlainHttp_cookieNotSecure() throws Exception {
+		mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+				.content(login(TestAuth.USERNAME, TestAuth.PASSWORD)))
+				.andExpect(status().isNoContent())
+				.andExpect(header().string("Set-Cookie", not(containsString("Secure"))));
 	}
 
 	@Test
