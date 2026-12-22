@@ -67,50 +67,48 @@ Tutto quello che fa un'AI finisce nello storico con il suo nome, come le tue mod
 ## 🏗️ Architettura
 
 ```mermaid
-flowchart LR
-    user(["👤 Utente<br/>browser"])
-    ai(["🤖 Assistente AI<br/>Claude Code / altri harness"])
+flowchart TB
+    user(["👤 Utente<br/>browser"]):::ext
+    ai(["🤖 Assistente AI<br/>Claude Code e altri"]):::ext
 
-    subgraph compose["Docker Compose"]
-        traefik{{"Traefik<br/>gateway"}}
+    traefik{{" Traefik<br/>unico ingresso"}}:::gw
 
-        subgraph app["Applicazione"]
-            fe["frontend<br/>nginx + SvelteKit SPA"]
-            core["core<br/>Java 25 · Spring Boot 4 · Spring Modulith"]
-            docs["document-service<br/>Java · Spring Boot (interno)"]
-            mcp["mcp<br/>Python"]
-        end
+    subgraph app["⚙️ Applicazione"]
+        direction LR
+        fe[" frontend<br/>SvelteKit su nginx"]:::svc
+        core[" core<br/>Java 25 · Spring Boot 4"]:::svc
+        mcp[" mcp<br/>Python · in arrivo"]:::todo
+        docs[" document-service<br/>interno · link firmati"]:::svc
+    end
 
-        subgraph data["Dati"]
-            pg[("PostgreSQL<br/>metadati, note, permessi, storico")]
-            garage[("Garage<br/>file dei documenti")]
-        end
+    subgraph data[" Dati"]
+        direction LR
+        pg[(" PostgreSQL 17<br/>dati, permessi, storico")]:::db
+        garage[(" Garage v2<br/>file · compatibile S3")]:::db
+    end
 
-        subgraph obs["Log"]
-            alloy["Alloy"] --> loki[("Loki")] --> grafana["Grafana"]
-        end
+    subgraph obs[" Log · in arrivo"]
+        direction LR
+        alloy["Alloy"]:::todo --> loki[("Loki")]:::todo --> grafana["Grafana"]:::todo
     end
 
     user --> traefik
     ai --> traefik
     traefik -->|"/"| fe
     traefik -->|"/api"| core
-    traefik -->|"s3.* (URL firmati)"| garage
-    traefik -->|"/mcp"| mcp
-    mcp -.->|"chiama /api con il token dell'AI"| traefik
+    traefik -.->|"/mcp"| mcp
+    traefik -->|"s3.* · link firmati"| garage
+    mcp -.->|"API del core<br/>con il token dell'AI"| core
     core --> pg
-    core -->|"chiede URL firmati, cancella"| docs
+    core -->|"chiede link,<br/>cancella file"| docs
     docs --> garage
-    alloy -.->|"legge i log dei container"| app
+    app -.->|"log dei container"| alloy
 
     classDef gw fill:#24a1c1,stroke:#1b7a93,color:#fff
     classDef svc fill:#eef4ff,stroke:#5b7bd5,color:#1a2a52
     classDef db fill:#fff4e0,stroke:#d99a2b,color:#5a3b00
     classDef ext fill:#f3f3f3,stroke:#888,color:#222
-    class traefik gw
-    class fe,core,docs,mcp,alloy,grafana svc
-    class pg,garage,loki db
-    class user,ai ext
+    classDef todo fill:#f7f7f7,stroke:#999,color:#555,stroke-dasharray:5 5
 ```
 
 ### I servizi in breve
