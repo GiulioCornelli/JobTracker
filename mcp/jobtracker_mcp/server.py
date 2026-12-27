@@ -1,14 +1,13 @@
 import os
-from typing import Any
 
-from mcp.server.mcpserver import Context, MCPServer
+from mcp.server.mcpserver import MCPServer
 from mcp.server.transport_security import TransportSecuritySettings
 from mcp.types import ToolAnnotations
 from starlette.applications import Starlette
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
-from jobtracker_mcp.core_api import read
+from jobtracker_mcp import read_tools
 
 mcp = MCPServer(
     "jobtracker",
@@ -21,11 +20,9 @@ mcp = MCPServer(
 )
 
 
-@mcp.tool(annotations=ToolAnnotations(read_only_hint=True))
-async def list_projects(ctx: Context) -> list[dict[str, Any]]:
-    """Elenca i progetti dell'utente con stato, priorità e avanzamento."""
-    projects: list[dict[str, Any]] = await read(ctx, "/api/projects")
-    return projects
+# Registrati da qui: read_tools non importa server, quindi niente import circolari.
+for tool in read_tools.TOOLS:
+    mcp.add_tool(tool, annotations=ToolAnnotations(read_only_hint=True))
 
 
 async def health(request: Request) -> JSONResponse:

@@ -79,3 +79,20 @@ def call_tool(client: httpx2.AsyncClient) -> CallTool:
         return result
 
     return call
+
+
+@pytest.fixture
+def list_tools(client: httpx2.AsyncClient) -> Callable[[], Awaitable[list[dict[str, Any]]]]:
+    async def call() -> list[dict[str, Any]]:
+        response = await client.post(
+            "/mcp",
+            headers={
+                "Accept": "application/json, text/event-stream",
+                "MCP-Protocol-Version": "2025-11-25",
+            },
+            json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"},
+        )
+        tools: list[dict[str, Any]] = response.json()["result"]["tools"]
+        return tools
+
+    return call
