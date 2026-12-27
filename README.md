@@ -61,8 +61,9 @@ momento. Per ogni tipo di azione scegli tu il livello:
 
 Tutto quello che fa un'AI finisce nello storico con il suo nome, come le tue modifiche.
 
-> L'accesso delle AI tramite **MCP** (il protocollo con cui gli assistenti usano strumenti
-> esterni) è in arrivo. Permessi, proposte e token sono già pronti nel core.
+Le AI si collegano tramite **MCP**, il protocollo con cui gli assistenti usano strumenti esterni.
+Possono anche caricare file, ma solo dopo che hai approvato la richiesta. Non possono cancellare
+progetti. Come collegarne una: [INSTALLAZIONE.md](INSTALLAZIONE.md#collegare-un-assistente-ai).
 
 ## 🏗️ Architettura
 
@@ -77,7 +78,7 @@ flowchart TB
         direction LR
         fe[" frontend<br/>SvelteKit su nginx"]:::svc
         core[" core<br/>Java 25 · Spring Boot 4"]:::svc
-        mcp[" mcp<br/>Python · in arrivo"]:::todo
+        mcp[" mcp<br/>Python"]:::svc
         docs[" document-service<br/>interno · link firmati"]:::svc
     end
 
@@ -96,9 +97,9 @@ flowchart TB
     ai --> traefik
     traefik -->|"/"| fe
     traefik -->|"/api"| core
-    traefik -.->|"/mcp"| mcp
+    traefik -->|"/mcp"| mcp
     traefik -->|"s3.* · link firmati"| garage
-    mcp -.->|"API del core<br/>con il token dell'AI"| core
+    mcp -->|"API del core<br/>con il token dell'AI"| core
     core --> pg
     core -->|"chiede link,<br/>cancella file"| docs
     docs --> garage
@@ -121,7 +122,7 @@ flowchart TB
 | 🗄️ **core-db** | PostgreSQL 17 | Dove sono salvati tutti i dati, tranne i file. |
 | 📦 **document-service** | Java 25, Spring Boot 4 | Servizio interno: prepara i link sicuri e a scadenza per caricare e scaricare i file, e li cancella quando non servono più. |
 | 💾 **garage** | Garage v2 (compatibile S3) | Dove sono salvati i file caricati. I file passano direttamente tra il browser e Garage, senza transitare dal core. |
-| 🔌 **mcp** | Python, SDK MCP ufficiale | *In arrivo:* il punto d'accesso per gli assistenti AI. |
+| 🔌 **mcp** | Python, SDK MCP ufficiale | Il punto d'accesso per gli assistenti AI: traduce le loro richieste in chiamate al core, con il loro token. Non decide nulla da solo. |
 | 📊 **Alloy · Loki · Grafana** | — | *In arrivo:* raccolta e consultazione dei log. |
 
 <details>
@@ -144,6 +145,7 @@ flowchart TB
 | `core/` | il servizio principale (API, permessi, proposte, storico) |
 | `document-service/` | servizio interno per i file su Garage |
 | `frontend/` | interfaccia web (SvelteKit su nginx; test con vitest e Playwright) |
+| `mcp/` | server MCP per gli assistenti AI (Python; test con pytest) |
 | `garage/` | configurazione di Garage (`garage.toml`) e script di inizializzazione (`init.sh`) |
 | `traefik/` | configurazione del gateway e sua spiegazione |
 | `docker-compose.yml` | tutti i servizi; espone solo Traefik (porta 80) |
@@ -174,6 +176,7 @@ La guida passo passo (variabili, Garage, controlli, aggiornamenti, backup) è in
 ```bash
 (cd core && ./mvnw test)               # serve Docker attivo (Testcontainers avvia PostgreSQL)
 (cd document-service && ./mvnw test)
+(cd mcp && uv run pytest)              # serve uv
 (cd frontend && npm run check && npm run test && npm run build)
 # percorso completo nel browser, con lo stack avviato e le credenziali dell'utente:
 (cd frontend && E2E_USER=… E2E_PASSWORD=… npm run e2e)
@@ -186,7 +189,6 @@ Con l'app avviata, la documentazione interattiva è su `/swagger-ui.html`.
 
 ## 🗺️ Sviluppi futuri
 
-- [ ] Accesso per le AI via **MCP**
 - [ ] Log centralizzati con Alloy, Loki e Grafana
 - [ ] Importare un progetto da un file Markdown
 - [ ] Una sezione separata per gli **argomenti da studiare**

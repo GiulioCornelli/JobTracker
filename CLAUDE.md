@@ -24,15 +24,16 @@ su `main` (smoke test superato). Esistono:
   `projects`, `notes`, `documents`, `overview`; migrazioni Flyway V1–V7).
 
 Fase 3 (Traefik) fatta: `traefik/README.md` spiega la configurazione. Fase 4 (frontend) fatta
-sul ramo `sviluppo` (core: migrazioni V6 scadenze, V7 note generali). mcp non esiste ancora.
+(core: migrazioni V6 scadenze, V7 note generali). Fase 6 (`mcp/`, server MCP) sul ramo `sviluppo`:
+piano in `../docs/superpowers/plans/2026-12-27-mcp-piano.md`.
 Servizi compose: `traefik` (unico con porte in `docker-compose.yml`: 80), `frontend`,
-`garage`, `core-db`, `core`, `document-service` (solo sulla rete interna
+`mcp`, `garage`, `core-db`, `core`, `document-service` (solo sulla rete interna
 `storage`: dall'host si raggiunge con `docker compose exec document-service curl ...`).
 `docker-compose.dev.yml` aggiunge le porte di sviluppo (core 8080, database 5433, Garage admin
 3903, dashboard Traefik 8081) e il servizio `garage-webui` (porta 3909, solo in sviluppo);
 si attiva con `COMPOSE_FILE` nel `.env`.
 Rotte Traefik dalle etichette: `Host(APP_HOST)` → frontend, `Host(APP_HOST) && PathPrefix(/api)` → core
-(vince la regola più lunga),
+(vince la regola più lunga), `Host(APP_HOST) && PathPrefix(/mcp)` → mcp,
 `Host(S3_HOST)` → Garage. Regola: rotta principale di ogni servizio nelle **etichette**; middleware
 condivisi, limite ai login e rotte di prova nel **file provider** (`traefik/dynamic/`, ricaricato a
 caldo; esempi non attivi in `traefik/esempi/`). Il core usa `security-headers@file`. Il core legge gli header `X-Forwarded-*`
@@ -75,6 +76,16 @@ Tutte le chiamate al core passano da `src/lib/api/client.ts` (CSRF, 401 → logi
 `src/lib/markdown.ts` (marked → DOMPurify). La CSP sta in `frontend/nginx/default.conf.template`;
 il `Dockerfile` ci scrive gli hash degli script della build.
 
+mcp (`mcp/`, Python 3.15, `uv`, SDK `mcp` **v2**: `MCPServer`, non `FastMCP`):
+```bash
+cd mcp
+uv run ruff check . && uv run ruff format --check . && uv run mypy . && uv run pytest
+uv run pytest tests/test_core_api.py -k nome      # singolo test
+```
+Ogni strumento inoltra al core il token ricevuto (`core_api.py`): nessun controllo, cache o stato qui.
+Le descrizioni di strumenti e parametri sono parte del comportamento: se cambia una regola del core
+(limiti, ordine, campi, permessi) vanno aggiornate. Un test controlla solo che non manchino.
+
 Infrastruttura (dalla radice, usa `.env` della radice; copia da `.env.example`):
 ```bash
 docker compose up -d garage && ./garage/init.sh   # prima volta: poi copia le chiavi nel .env
@@ -94,7 +105,8 @@ Spring Boot 4, Spring Modulith → PostgreSQL), mcp (Python). Log: Alloy → Lok
 - **Il document-service è interno**: nessuna rotta Traefik, lo chiama solo il core. Il core
   controlla i permessi, genera la chiave (UUID) del file, chiede l'URL firmato al
   document-service e lo passa al browser, che scambia il file direttamente con Garage.
-  Nessun client riceve URL di cancellazione.
+  Nessun client riceve URL di cancellazione. Un'AI riceve l'URL di caricamento solo dopo il consenso
+  dell'utente (`FILE_UPLOAD`) e conferma solo i propri file (`ActionHandler.alreadyApproved`).
 - Garage è esposto da Traefik solo per gli URL firmati, su un **dominio dedicato** (host e
   percorso fanno parte della firma S3: niente prefissi di percorso). Il presigner usa
   `GARAGE_PUBLIC_ENDPOINT`, il client S3 interno `GARAGE_ENDPOINT`.

@@ -94,12 +94,34 @@ cd frontend && npm ci && npx playwright install chromium
 E2E_USER=… E2E_PASSWORD=… npm run e2e      # su un server: E2E_BASE_URL=http://<APP_HOST>
 ```
 
+## Collegare un assistente AI
+
+1. Nell'app apri **Impostazioni**, crea un client AI (un nome per ogni assistente) e copia il
+   token: si vede una volta sola.
+2. Collega l'assistente. Con Claude Code:
+
+   ```bash
+   claude mcp add --transport http jobtracker http://localhost/mcp --header "Authorization: Bearer <token>"
+   ```
+
+   Su un server usa `http://<APP_HOST>/mcp`. Per usarlo in tutte le cartelle, e non solo in quella
+   attuale, aggiungi `--scope user`.
+3. Prova chiedendo all'assistente: "elenca i miei progetti su Job Tracker".
+
+Cosa può fare si decide in **Impostazioni**, azione per azione. Le richieste da approvare compaiono
+tra le proposte. Per caricare un file l'AI chiede prima il permesso: approvi vedendo nome, tipo e
+dimensione, non il contenuto.
+
+Il token vale come una password: non metterlo in file condivisi o in git. Senza HTTPS viaggia in
+chiaro nella rete. Se lo perdi, revocalo da **Impostazioni**: smette di funzionare subito.
+
 ## Indirizzi
 
 | Indirizzo | Cosa | Configurazione |
 |---|---|---|
 | `http://localhost` | interfaccia web | sempre |
 | `http://localhost/api/...` | API del core, passando da Traefik | sempre |
+| `http://localhost/mcp` | server MCP per gli assistenti AI | sempre |
 | `http://s3.localhost` | Garage, solo per gli URL firmati | sempre |
 | `http://localhost:5173` | interfaccia web con ricarica a caldo (`npm run dev` in `frontend/`) | sviluppo |
 | `http://localhost:8080` | core diretto, con Swagger su `/swagger-ui.html` | sviluppo |
