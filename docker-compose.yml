@@ -121,6 +121,26 @@ services:
       retries: 10
       start_period: 30s
 
+  mcp:
+    build: ./mcp
+    container_name: jobtracker-mcp
+    restart: unless-stopped
+    networks: [default]   # nessuna porta pubblicata: lo raggiunge solo Traefik
+    environment:
+      CORE_URL: http://traefik   # il core si chiama passando dal gateway
+      APP_HOST: ${APP_HOST}
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.mcp.rule=Host(`${APP_HOST}`) && PathPrefix(`/mcp`)
+      - traefik.http.routers.mcp.entrypoints=web
+      - traefik.http.routers.mcp.middlewares=security-headers@file
+      - traefik.http.services.mcp.loadbalancer.server.port=8000
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
   frontend:
     build: ./frontend
     container_name: jobtracker-frontend
