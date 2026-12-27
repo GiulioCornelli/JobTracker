@@ -57,7 +57,9 @@ async def client(core: FakeCore) -> AsyncIterator[httpx2.AsyncClient]:
 
 @pytest.fixture
 def call_tool(client: httpx2.AsyncClient) -> CallTool:
-    async def call(name: str, token: str | None = "Bearer A", **arguments: Any) -> dict[str, Any]:
+    async def call(
+        name: str, /, token: str | None = "Bearer A", **arguments: Any
+    ) -> dict[str, Any]:
         headers = {
             "Accept": "application/json, text/event-stream",
             "MCP-Protocol-Version": "2025-11-25",

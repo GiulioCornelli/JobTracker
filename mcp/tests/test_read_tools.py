@@ -138,5 +138,7 @@ async def test_tutto_descritto_e_nessun_nome_inventato(list_tools: ListTools) ->
             assert schema.get("description"), f"{tool['name']}.{name}"
             texts.append(schema["description"])
     verbs = "list|get|create|update|set|delete|add|move|upload"
+    # Uno strumento con un verbo nuovo deve allargare l'elenco, altrimenti le citazioni sfuggono.
+    assert {tool["name"].split("_")[0] for tool in tools} <= set(verbs.split("|"))
     mentioned = set(re.findall(rf"\b(?:{verbs})_[a-z_]+", " ".join(texts)))
     assert mentioned <= {tool["name"] for tool in tools}

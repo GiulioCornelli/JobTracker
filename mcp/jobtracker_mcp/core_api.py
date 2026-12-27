@@ -9,6 +9,7 @@ _INVALID_TOKEN = (
     "Token non valido, scaduto o revocato: chiedi all'utente di crearne uno nuovo "
     "nelle impostazioni di Job Tracker."
 )
+_UNKNOWN = "Esito sconosciuto: la modifica potrebbe essere avvenuta. Rileggi prima di riprovare."
 _ERRORS = {
     400: "Dati non validi.",
     403: "Azione vietata dai permessi dell'utente: non riprovare.",
@@ -46,12 +47,12 @@ async def call(
     except httpx2.RequestError:
         # from None: l'eccezione di trasporto può citare gli header.
         raise ToolError(
-            "Job Tracker non risponde: riprova più tardi."
-            if method == "GET"
-            else "Esito sconosciuto: la modifica potrebbe essere avvenuta. "
-            "Rileggi prima di riprovare."
+            "Job Tracker non risponde: riprova più tardi." if method == "GET" else _UNKNOWN
         ) from None
     if not response.is_success:
+        # Un 5xx (anche 502/504 di Traefik) può arrivare dopo che la scrittura è avvenuta.
+        if method != "GET" and response.status_code >= 500:
+            raise ToolError(_UNKNOWN)
         raise ToolError(_error_message(response))
     return response
 
@@ -74,10 +75,10 @@ def _json(response: httpx2.Response) -> Any:
         return None
 
 
-def _body(response: httpx2.Response) -> Any:
+def _body(response: httpx2.Response, error: str | None = None) -> Any:
     data = _json(response)
     if data is None:
-        raise ToolError(f"Errore del core ({response.status_code}).")
+        raise ToolError(error or f"Errore del core ({response.status_code}).")
     return data
 
 
@@ -99,9 +100,9 @@ async def write(
     if response.status_code == 202:
         return {
             "esito": "proposta",
-            "proposalId": _body(response)["proposalId"],
+            "proposalId": _body(response, _UNKNOWN)["proposalId"],
             "messaggio": (
                 "Modifica NON eseguita: aspetta l'approvazione dell'utente. Non ripeterla."
             ),
         }
-    return {"esito": "eseguita", "elemento": _body(response)}
+    return {"esito": "eseguita", "elemento": _body(response, _UNKNOWN)}

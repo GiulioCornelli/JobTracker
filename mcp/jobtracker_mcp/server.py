@@ -7,7 +7,7 @@ from starlette.applications import Starlette
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
-from jobtracker_mcp import read_tools
+from jobtracker_mcp import read_tools, write_tools
 
 mcp = MCPServer(
     "jobtracker",
@@ -20,9 +20,17 @@ mcp = MCPServer(
 )
 
 
-# Registrati da qui: read_tools non importa server, quindi niente import circolari.
+# Registrati da qui: i moduli degli strumenti non importano server, quindi niente import circolari.
 for tool in read_tools.TOOLS:
     mcp.add_tool(tool, annotations=ToolAnnotations(read_only_hint=True))
+for write_tool in write_tools.TOOLS:
+    # destructive_hint va detto anche quando è False: per il protocollo il default è True.
+    mcp.add_tool(
+        write_tool,
+        annotations=ToolAnnotations(
+            read_only_hint=False, destructive_hint=write_tool in write_tools.DELETES
+        ),
+    )
 
 
 async def health(request: Request) -> JSONResponse:

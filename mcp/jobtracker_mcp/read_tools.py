@@ -44,6 +44,10 @@ async def get_project(project_id: ProjectId, ctx: Context) -> dict[str, Any]:
       Il campo content è sempre null: per leggere il testo di un Markdown o scaricare un file usa
       get_document.
 
+    La version serve a chi modifica o cancella: quella di project per update_project, quella
+    dell'obiettivo per update_objective, set_objective_done e delete_objective, quella del
+    documento per update_document e delete_document.
+
     Le note non sono incluse: usa list_notes. Sola lettura.
     """
     base = f"/api/projects/{project_id}"
@@ -70,7 +74,8 @@ async def list_notes(
     tutto, chiamalo senza argomenti e poi una volta per ogni progetto.
 
     Per ogni nota: id, projectId (null se è generale), text, author (name e kind: USER = l'utente,
-    AI = un assistente), createdAt, version. Ordine: dalla creata più di recente. Sola lettura.
+    AI = un assistente), createdAt, version. Ordine: dalla creata più di recente.
+    id, version e projectId servono a update_note, delete_note e move_note. Sola lettura.
     """
     path = "/api/notes" if project_id is None else f"/api/projects/{project_id}/notes"
     notes: list[dict[str, Any]] = await read(ctx, path)
@@ -127,8 +132,8 @@ async def list_due_objectives(
     dei progetti stessi (vedi dueDate in list_projects).
 
     Per ognuno: objectiveId, title, priority, dueDate, projectId, projectName. Ordine: scadenza più
-    vicina (o più vecchia) per prima, poi priorità. Non riporta la version: prendila da
-    get_project. Sola lettura.
+    vicina (o più vecchia) per prima, poi priorità. Non riporta la version: per spuntare
+    (set_objective_done) o modificare un obiettivo prendila da get_project. Sola lettura.
     """
     due: list[dict[str, Any]] = await read(ctx, "/api/objectives/due", withinDays=within_days)
     return due
