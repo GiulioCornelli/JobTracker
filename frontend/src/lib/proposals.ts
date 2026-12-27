@@ -23,7 +23,7 @@ const show = (key: string, v: unknown): string => {
 
 export function describeProposal(p: Proposal): ProposalView {
 	const title = (ACTION_LABEL as Record<string, string>)[p.action] ?? 'Proposta';
-	if (p.action.endsWith('_CREATE')) return { title, kind: 'create' };
+	if (p.action.endsWith('_CREATE') || p.action === 'FILE_UPLOAD') return { title, kind: 'create' };
 	if (p.action.endsWith('_DELETE')) return { title, kind: 'delete' };
 	const b = (p.before ?? {}) as Record<string, unknown>;
 	const a = (p.after ?? {}) as Record<string, unknown>;
@@ -39,8 +39,11 @@ export function proposalSubject(p: Proposal): string {
 	const fromAfter = p.action.endsWith('_CREATE') || p.action === 'FILE_UPLOAD';
 	const s = ((fromAfter ? p.after : p.before) ?? {}) as Record<string, unknown>;
 	const name = String(s.fileName ?? s.title ?? s.name ?? s.text ?? '');
-	return typeof s.size === 'number' && s.fileName ? `${name} (${(s.size / 1048576).toFixed(1)} MB)` : name;
+	return typeof s.size === 'number' && s.fileName ? `${name} (${s.contentType}, ${fileSize(s.size)})` : name;
 }
+
+const fileSize = (bytes: number): string =>
+	bytes < 1024 ? `${bytes} B` : bytes < 1048576 ? `${(bytes / 1024).toFixed(1)} KB` : `${(bytes / 1048576).toFixed(1)} MB`;
 
 /** Approva/rifiuta; ritorna un messaggio d'errore ('' se ok). 409 = proposta superata. */
 export async function decide(id: string, verb: 'approve' | 'reject'): Promise<string> {

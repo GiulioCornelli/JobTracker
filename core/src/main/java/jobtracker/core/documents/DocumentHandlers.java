@@ -7,7 +7,6 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
 
 import jobtracker.core.common.ConflictException;
-import jobtracker.core.common.ForbiddenActionException;
 import jobtracker.core.common.NotFoundException;
 import jobtracker.core.documents.Commands.ConfirmFile;
 import jobtracker.core.documents.Commands.CreateDocument;
@@ -33,6 +32,15 @@ final class DocumentHandlers {
 	static Document load(DocumentRepository documents, UUID projectId, UUID id) {
 		return documents.findByIdAndProjectId(id, projectId)
 				.orElseThrow(() -> new NotFoundException("Documento non trovato"));
+	}
+
+	/** FILE creato da chi chiama; qualunque altro documento e' come inesistente (404). */
+	static Document loadOwnFile(DocumentRepository documents, UUID projectId, UUID id, ActorRef actor) {
+		Document d = load(documents, projectId, id);
+		if (d.getType() != DocumentType.FILE || !d.getAuthorId().equals(actor.id())) {
+			throw new NotFoundException("Documento non trovato");
+		}
+		return d;
 	}
 
 	static void checkVersion(long current, long expected) {
@@ -89,23 +97,12 @@ final class DocumentHandlers {
 
 		public Class<UploadFile> commandType() { return UploadFile.class; }
 
-		/**
-		 * Il gate chiama classify prima di leggere la tabella dei permessi, quindi qui il rifiuto vale per ogni AI
-		 * (anche per una proposta gia' salvata, in executeApproved) a prescindere dai permessi configurati.
-		 */
-		public Action classify(UploadFile c, ActorRef actor) { return classifyUpload(actor); }
-
-		static Action classifyUpload(ActorRef actor) {
-			// shortcut: le AI non caricano file nella prima versione; da rivedere con l'MCP
-			if (actor.kind() == ActorKind.AI) {
-				throw new ForbiddenActionException("File upload is not available to AI clients");
-			}
-			return Action.FILE_UPLOAD;
-		}
+		public Action classify(UploadFile c, ActorRef actor) { return Action.FILE_UPLOAD; }
 
 		public Target target(UploadFile c) { return new Target(c.projectId(), TYPE, null, null); }
 
-		public Object currentState(UploadFile c) { return null; }
+		// il controllo sta qui (prima che il gate decida) perche' una proposta su un progetto inesistente non e' approvabile
+		public Object currentState(UploadFile c) { projects.requireExists(c.projectId()); return null; }
 
 		public Outcome execute(UploadFile c, ActorRef actor) {
 			projects.requireExists(c.projectId());
@@ -128,8 +125,20 @@ final class DocumentHandlers {
 
 		public Class<ConfirmFile> commandType() { return ConfirmFile.class; }
 
-		/** Come il caricamento: riservata all'utente, a prescindere dai permessi. */
-		public Action classify(ConfirmFile c, ActorRef actor) { return Upload.classifyUpload(actor); }
+		/** Un'AI conferma solo i propri file: gli altri, a qualunque livello, sono come inesistenti. */
+		public Action classify(ConfirmFile c, ActorRef actor) {
+			if (actor.kind() == ActorKind.AI) {
+				loadOwnFile(documents, c.projectId(), c.documentId(), actor);
+			}
+			return Action.FILE_UPLOAD;
+		}
+
+		/** Il consenso e' quello dato al caricamento: il documento dell'AI esiste solo se era permesso. */
+		@Override
+		public boolean alreadyApproved(ConfirmFile c, ActorRef actor) {
+			loadOwnFile(documents, c.projectId(), c.documentId(), actor);
+			return true;
+		}
 
 		public Target target(ConfirmFile c) { return new Target(c.projectId(), TYPE, c.documentId(), null); }
 

@@ -1,5 +1,6 @@
 package jobtracker.core.documents;
 
+import java.util.List;
 import java.util.UUID;
 
 import org.springframework.http.HttpStatus;
@@ -19,7 +20,9 @@ import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import jobtracker.core.documents.DocumentViews.DocumentView;
 import jobtracker.core.documents.FileService.DownloadResult;
+import jobtracker.core.documents.FileService.PendingFile;
 import jobtracker.core.documents.FileService.UploadResult;
+import jobtracker.core.governance.GateResponse;
 import jobtracker.core.identity.CurrentActor;
 
 @RestController
@@ -37,10 +40,22 @@ class FileController {
 		this.files = files;
 	}
 
+	/** 201 con il link; per un'AI in ON_APPROVAL 202 con la proposta. */
 	@PostMapping
-	ResponseEntity<UploadResult> upload(@PathVariable UUID projectId, @Valid @RequestBody UploadRequest r) {
-		return ResponseEntity.status(HttpStatus.CREATED)
-				.body(files.upload(CurrentActor.get(), projectId, r.fileName(), r.size(), r.contentType()));
+	ResponseEntity<Object> upload(@PathVariable UUID projectId, @Valid @RequestBody UploadRequest r) {
+		return GateResponse.of(
+				files.upload(CurrentActor.get(), projectId, r.fileName(), r.size(), r.contentType()),
+				HttpStatus.CREATED);
+	}
+
+	@GetMapping("/pending")
+	List<PendingFile> pending(@PathVariable UUID projectId) {
+		return files.pending(CurrentActor.get(), projectId);
+	}
+
+	@PostMapping("/{documentId}/upload-url")
+	UploadResult uploadUrl(@PathVariable UUID projectId, @PathVariable UUID documentId) {
+		return files.uploadUrl(CurrentActor.get(), projectId, documentId);
 	}
 
 	@PostMapping("/{documentId}/confirm")

@@ -16,6 +16,9 @@ interface DocumentRepository extends JpaRepository<Document, UUID> {
 			+ " order by d.createdAt desc")
 	List<Document> findListedByProjectId(UUID projectId);
 
+	List<Document> findByProjectIdAndAuthorIdAndFileStatusOrderByCreatedAtDesc(UUID projectId, UUID authorId,
+			FileStatus fileStatus);
+
 	@Query("select d.fileKey from Document d where d.projectId = ?1 and d.fileKey is not null")
 	List<UUID> findFileKeysByProjectId(UUID projectId);
 }

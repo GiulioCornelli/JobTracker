@@ -31,6 +31,8 @@ async def call(
     *,
     params: dict[str, Any] | None = None,
     body: dict[str, Any] | None = None,
+    changes_data: bool = True,
+    conflict: str | None = None,
 ) -> httpx2.Response:
     token = (ctx.headers or {}).get("authorization", "")
     if not token.startswith("Bearer "):
@@ -38,6 +40,8 @@ async def call(
     # Un header non ASCII farebbe fallire httpx2 con un errore generico.
     if not token.isascii():
         raise ToolError(_INVALID_TOKEN)
+    # Una POST che non modifica nulla (nuovo link di caricamento) fallisce come una lettura.
+    writes = changes_data and method != "GET"
     try:
         # Client nuovo ogni volta: i cookie del core non passano da un'AI all'altra.
         async with new_client() as client:
@@ -47,24 +51,25 @@ async def call(
     except httpx2.RequestError:
         # from None: l'eccezione di trasporto può citare gli header.
         raise ToolError(
-            "Job Tracker non risponde: riprova più tardi." if method == "GET" else _UNKNOWN
+            _UNKNOWN if writes else "Job Tracker non risponde: riprova più tardi."
         ) from None
     if not response.is_success:
         # Un 5xx (anche 502/504 di Traefik) può arrivare dopo che la scrittura è avvenuta.
-        if method != "GET" and response.status_code >= 500:
+        if writes and response.status_code >= 500:
             raise ToolError(_UNKNOWN)
-        raise ToolError(_error_message(response))
+        raise ToolError(_error_message(response, conflict))
     return response
 
 
-def _error_message(response: httpx2.Response) -> str:
+def _error_message(response: httpx2.Response, conflict: str | None) -> str:
     status = response.status_code
     if status == 401:
         return _INVALID_TOKEN
     if status in _ERRORS:
         problem = _json(response)
         if isinstance(problem, dict):
-            return f"{_ERRORS[status]} {problem.get('detail') or ''}".rstrip()
+            message = conflict if status == 409 and conflict else _ERRORS[status]
+            return f"{message} {problem.get('detail') or ''}".rstrip()
     return f"Errore del core ({status})."
 
 
@@ -86,6 +91,11 @@ async def read(ctx: Context, path: str, **params: Any) -> Any:
     return _body(await call(ctx, "GET", path, params=params or None))
 
 
+async def read_post(ctx: Context, path: str, *, conflict: str) -> Any:
+    """POST che non modifica dati."""
+    return _body(await call(ctx, "POST", path, changes_data=False, conflict=conflict))
+
+
 async def write(
     ctx: Context,
     method: str,
@@ -93,8 +103,9 @@ async def write(
     *,
     params: dict[str, Any] | None = None,
     body: dict[str, Any] | None = None,
+    conflict: str | None = None,
 ) -> dict[str, Any]:
-    response = await call(ctx, method, path, params=params, body=body)
+    response = await call(ctx, method, path, params=params, body=body, conflict=conflict)
     if response.status_code == 204:
         return {"esito": "eseguita"}
     if response.status_code == 202:

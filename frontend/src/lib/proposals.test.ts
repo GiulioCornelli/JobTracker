@@ -37,6 +37,10 @@ describe('describeProposal', () => {
 		expect(d.kind).toBe('create');
 		expect(d.title).toBe('Nuovo obiettivo');
 	});
+	it('caricamento di un file: è una creazione', () => {
+		const d = describeProposal({ ...base, action: 'FILE_UPLOAD', after: { fileName: 'a.pdf', size: 1234, contentType: 'application/pdf', fileKey: 'k' } });
+		expect(d).toEqual({ title: 'Caricamento file', kind: 'create' });
+	});
 	it('cancellazione', () => {
 		expect(describeProposal({ ...base, action: 'OBJECTIVE_DELETE' }).kind).toBe('delete');
 	});
@@ -49,6 +53,9 @@ describe('describeProposal', () => {
 describe('proposalSubject', () => {
 	it('titolo dell\'obiettivo per le modifiche, nome file per gli upload', () => {
 		expect(proposalSubject({ ...base, action: 'OBJECTIVE_TOGGLE', before: { title: 'Obj' }, after: { done: true } })).toBe('Obj');
-		expect(proposalSubject({ ...base, action: 'FILE_UPLOAD', after: { fileName: 'a.pdf', size: 1048576 } })).toBe('a.pdf (1.0 MB)');
+		const file = (size: number) => proposalSubject({ ...base, action: 'FILE_UPLOAD', after: { fileName: 'a.pdf', size, contentType: 'application/pdf' } });
+		expect(file(1048576)).toBe('a.pdf (application/pdf, 1.0 MB)');
+		expect(file(1234)).toBe('a.pdf (application/pdf, 1.2 KB)');
+		expect(file(12)).toBe('a.pdf (application/pdf, 12 B)');
 	});
 });

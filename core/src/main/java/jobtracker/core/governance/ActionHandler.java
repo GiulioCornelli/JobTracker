@@ -15,6 +15,14 @@ public interface ActionHandler<C> {
 	/** Stato "prima" mostrato nelle proposte; null per le creazioni. */
 	Object currentState(C command);
 
+	/**
+	 * true se l'utente ha gia' dato il consenso a questo comando approvando un passo precedente: con livello
+	 * ON_APPROVAL il gate lo esegue senza una nuova proposta. FORBIDDEN vale comunque.
+	 */
+	default boolean alreadyApproved(C command, ActorRef actor) {
+		return false;
+	}
+
 	/** Esegue e controlla la version (ConflictException se superata). */
 	Outcome execute(C command, ActorRef actor);
 }

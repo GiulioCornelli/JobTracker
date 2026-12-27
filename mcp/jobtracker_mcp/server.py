@@ -7,7 +7,7 @@ from starlette.applications import Starlette
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
-from jobtracker_mcp import read_tools, write_tools
+from jobtracker_mcp import file_tools, read_tools, write_tools
 
 mcp = MCPServer(
     "jobtracker",
@@ -21,9 +21,9 @@ mcp = MCPServer(
 
 
 # Registrati da qui: i moduli degli strumenti non importano server, quindi niente import circolari.
-for tool in read_tools.TOOLS:
+for tool in (*read_tools.TOOLS, *file_tools.READS):
     mcp.add_tool(tool, annotations=ToolAnnotations(read_only_hint=True))
-for write_tool in write_tools.TOOLS:
+for write_tool in (*write_tools.TOOLS, *file_tools.WRITES):
     # destructive_hint va detto anche quando è False: per il protocollo il default è True.
     mcp.add_tool(
         write_tool,

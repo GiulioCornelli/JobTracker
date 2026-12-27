@@ -16,10 +16,12 @@ _OUTCOME = """Controlla sempre `esito` nella risposta:
 - "proposta" (con proposalId): i permessi richiedono l'approvazione dell'utente, la modifica
   NON è avvenuta. Non ripeterla; lo stato si legge con list_proposals.
 Un errore "vietata dai permessi" significa di non riprovare. Con "Esito sconosciuto" rileggi
-prima di riprovare: la modifica potrebbe essere avvenuta."""
+prima di riprovare: la modifica potrebbe essere avvenuta.
+Una modifica eseguita su un elemento fa decadere le altre proposte in attesa su quell'elemento:
+riunisci tutti i cambiamenti in una sola chiamata."""
 
 
-def _describe[F: Callable[..., Any]](tool: F) -> F:
+def describe_write[F: Callable[..., Any]](tool: F) -> F:
     """Aggiunge a ogni descrizione la parte comune sull'esito."""
     tool.__doc__ = f"{inspect.cleandoc(tool.__doc__ or '')}\n\n{_OUTCOME}"
     return tool
@@ -115,7 +117,7 @@ EditDescription = Annotated[
 ]
 
 
-@_describe
+@describe_write
 async def create_project(
     name: Annotated[str, Field(description="Nome del progetto, non vuoto, massimo 200 caratteri.")],
     status: Annotated[Status, Field(description=f"Stato: {_STATUS}.")],
@@ -136,7 +138,7 @@ async def create_project(
     return await write(ctx, "POST", "/api/projects", body=body)
 
 
-@_describe
+@describe_write
 async def update_project(
     project_id: ProjectId,
     version: ProjectVersion,
@@ -171,7 +173,7 @@ async def update_project(
     return await write(ctx, "PATCH", f"/api/projects/{project_id}", body=body)
 
 
-@_describe
+@describe_write
 async def create_objective(
     project_id: ProjectId,
     title: Annotated[str, Field(description="Titolo, non vuoto, massimo 200 caratteri.")],
@@ -189,7 +191,7 @@ async def create_objective(
     return await write(ctx, "POST", f"/api/projects/{project_id}/objectives", body=body)
 
 
-@_describe
+@describe_write
 async def update_objective(
     project_id: ProjectId,
     objective_id: ObjectiveId,
@@ -219,7 +221,7 @@ async def update_objective(
     return await write(ctx, "PATCH", path, body=body)
 
 
-@_describe
+@describe_write
 async def set_objective_done(
     project_id: ProjectId,
     objective_id: ObjectiveId,
@@ -240,7 +242,7 @@ async def set_objective_done(
     return await write(ctx, "PUT", path, body={"version": version, "done": done})
 
 
-@_describe
+@describe_write
 async def delete_objective(
     project_id: ProjectId,
     objective_id: ObjectiveId,
@@ -256,7 +258,7 @@ async def delete_objective(
     return await write(ctx, "DELETE", path, params={"version": version})
 
 
-@_describe
+@describe_write
 async def add_note(
     text: NoteText,
     ctx: Context,
@@ -276,7 +278,7 @@ async def add_note(
     return await write(ctx, "POST", _notes_path(project_id), body={"text": text})
 
 
-@_describe
+@describe_write
 async def update_note(
     note_id: NoteId,
     version: NoteVersion,
@@ -299,7 +301,7 @@ async def update_note(
     return await write(ctx, "PATCH", path, body={"version": version, "text": text})
 
 
-@_describe
+@describe_write
 async def delete_note(
     note_id: NoteId,
     version: NoteVersion,
@@ -311,7 +313,7 @@ async def delete_note(
     return await write(ctx, "DELETE", path, params={"version": version})
 
 
-@_describe
+@describe_write
 async def move_note(
     note_id: NoteId,
     version: NoteVersion,
@@ -334,14 +336,15 @@ async def move_note(
     return await write(ctx, "PUT", f"/api/notes/{note_id}/project", body=body)
 
 
-@_describe
+@describe_write
 async def create_document(
     project_id: ProjectId,
     type: Annotated[
         Literal["MARKDOWN", "LINK"],
         Field(
             description="MARKDOWN = un testo (richiede content, senza url); LINK = un indirizzo "
-            "web (richiede url, senza content). I file non si possono creare da qui."
+            "web (richiede url, senza content). Per caricare un file usa "
+            "request_file_upload."
         ),
     ],
     title: Annotated[str, Field(description="Titolo, non vuoto, massimo 200 caratteri.")],
@@ -370,7 +373,7 @@ async def create_document(
     return await write(ctx, "POST", f"/api/projects/{project_id}/documents", body=body)
 
 
-@_describe
+@describe_write
 async def update_document(
     project_id: ProjectId,
     document_id: DocumentId,
@@ -408,7 +411,7 @@ async def update_document(
     return await write(ctx, "PATCH", path, body=body)
 
 
-@_describe
+@describe_write
 async def delete_document(
     project_id: ProjectId,
     document_id: DocumentId,

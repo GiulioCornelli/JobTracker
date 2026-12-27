@@ -50,14 +50,28 @@ class DefaultActionGate implements ActionGate {
 		Action action = handler.classify(command, actor);
 		return switch (permissions.level(action)) {
 			case ALLOWED -> new GateResult.Executed(run(handler, command, actor, null));
-			case FORBIDDEN -> throw new ForbiddenActionException("Azione vietata all'AI: " + action);
+			case FORBIDDEN -> throw forbidden(action);
 			case ON_APPROVAL -> {
+				if (handler.alreadyApproved(command, actor)) {
+					yield new GateResult.Executed(run(handler, command, actor, null));
+				}
 				Proposal p = proposals.save(new Proposal(actor.id(), action, handler.target(command),
 						command.getClass().getName(), toJson(command), toJson(handler.currentState(command)),
 						clock.instant()));
 				yield new GateResult.Proposed(p.getId());
 			}
 		};
+	}
+
+	@Override
+	public void requireNotForbidden(ActorRef actor, Action action) {
+		if (actor.kind() == ActorKind.AI && permissions.level(action) == PermissionLevel.FORBIDDEN) {
+			throw forbidden(action);
+		}
+	}
+
+	private static ForbiddenActionException forbidden(Action action) {
+		return new ForbiddenActionException("Azione vietata all'AI: " + action);
 	}
 
 	/**

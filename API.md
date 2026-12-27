@@ -43,8 +43,10 @@ proposta (**202** con `proposalId`) o vietata (**403**).
 | `GET` | `/api/projects/{id}/documents` | utente, AI | documenti (Markdown, link, file pronti) |
 | `POST` | `/api/projects/{id}/documents` | utente, AI* | crea un documento Markdown o un link |
 | `GET` / `PATCH` / `DELETE` | `/api/projects/{id}/documents/{did}` | utente, AI* | legge / modifica / cancella un documento (per un file, lo cancella anche da Garage) |
-| `POST` | `/api/projects/{id}/files` | solo utente | prepara un caricamento: restituisce l'URL firmato per mandare il file a Garage |
-| `POST` | `/api/projects/{id}/files/{did}/confirm` | solo utente | conferma che il file è arrivato su Garage |
+| `POST` | `/api/projects/{id}/files` | utente, AI* | chiede di caricare un file (`{fileName, size, contentType}`): **201** con l'URL firmato per mandarlo a Garage; per un'AI con livello `ON_APPROVAL` **202** con `proposalId`, senza documento né URL fino all'approvazione |
+| `GET` | `/api/projects/{id}/files/pending` | utente, AI | i propri file non ancora caricati e confermati (`id`, `fileName`, `size`, `contentType`, `createdAt`) |
+| `POST` | `/api/projects/{id}/files/{did}/upload-url` | utente, AI | nuovo URL firmato per un proprio file in sospeso (quello di altri: 404; già caricato: 409; AI con `FILE_UPLOAD` vietata: 403) |
+| `POST` | `/api/projects/{id}/files/{did}/confirm` | utente, AI | conferma che il file è arrivato su Garage; l'AI solo sui propri file (altrui: 404) e senza una seconda approvazione (con `FILE_UPLOAD` vietata: 403) |
 | `GET` | `/api/projects/{id}/files/{did}/download-url` | utente, AI | URL firmato e a scadenza per scaricare il file |
 | `GET` | `/api/projects/{id}/history?limit=50` | utente, AI | storico: chi ha fatto cosa e quando |
 | `GET` | `/api/permissions` | utente, AI | livello di ogni azione dell'AI |

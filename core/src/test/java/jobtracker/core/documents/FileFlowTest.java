@@ -1,25 +1,31 @@
 package jobtracker.core.documents;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.reset;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
 import org.awaitility.Awaitility;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -34,6 +40,10 @@ import com.jayway.jsonpath.JsonPath;
 import jobtracker.core.IntegrationTest;
 import jobtracker.core.TestAuth;
 import jobtracker.core.common.DocumentServiceUnavailableException;
+import jobtracker.core.common.NotFoundException;
+import jobtracker.core.governance.ActionGate;
+import jobtracker.core.identity.ActorKind;
+import jobtracker.core.identity.ActorRef;
 
 @IntegrationTest
 class FileFlowTest {
@@ -46,6 +56,8 @@ class FileFlowTest {
 	DocumentRepository documents;
 	@Autowired
 	EventPublicationRegistry registry;
+	@Autowired
+	ActionGate gate;
 	@MockitoBean
 	DocumentServiceClient client;
 
@@ -82,6 +94,39 @@ class FileFlowTest {
 	int listed(String p) throws Exception {
 		return JsonPath.read(mvc.perform(auth.asUser(get("/api/projects/{p}/documents", p))).andReturn().getResponse()
 				.getContentAsString(), "$.length()");
+	}
+
+	@AfterEach
+	void defaultLevel() throws Exception {
+		level("ON_APPROVAL");
+	}
+
+	void level(String level) throws Exception {
+		mvc.perform(auth.asUser(put("/api/permissions/FILE_UPLOAD").contentType(MediaType.APPLICATION_JSON)
+				.content("{\"level\":\"" + level + "\"}"))).andExpect(status().isOk());
+	}
+
+	ResultActions aiUpload(String p, String ai) throws Exception {
+		return mvc.perform(TestAuth.asAi(post("/api/projects/{p}/files", p).contentType(MediaType.APPLICATION_JSON)
+				.content("{\"fileName\":\"a.pdf\",\"size\":1234,\"contentType\":\"application/pdf\"}"), ai));
+	}
+
+	String proposeUpload(String p, String ai) throws Exception {
+		return JsonPath.read(aiUpload(p, ai).andExpect(status().isAccepted()).andReturn().getResponse()
+				.getContentAsString(), "$.proposalId");
+	}
+
+	ResultActions aiUploadUrl(String p, String d, String ai) throws Exception {
+		return mvc.perform(TestAuth.asAi(post("/api/projects/{p}/files/{d}/upload-url", p, d), ai));
+	}
+
+	ResultActions aiConfirm(String p, String d, String ai) throws Exception {
+		return mvc.perform(TestAuth.asAi(post("/api/projects/{p}/files/{d}/confirm", p, d), ai));
+	}
+
+	List<Map<String, Object>> pending(String p, String ai) throws Exception {
+		return JsonPath.read(mvc.perform(TestAuth.asAi(get("/api/projects/{p}/files/pending", p), ai))
+				.andExpect(status().isOk()).andReturn().getResponse().getContentAsString(), "$");
 	}
 
 	@Test
@@ -198,22 +243,18 @@ class FileFlowTest {
 	}
 
 	@Test
-	void ai_confirm_returns403_andStaysPending() throws Exception {
+	void ai_confirm_usersFile_is404_andStaysPending_atEveryLevel() throws Exception {
 		String p = createProject();
 		String d = uploadOk(p);
-		when(client.head(any())).thenReturn(Optional.of(new DocumentServiceClient.ObjectInfo(keyOf(d), 1234, "application/pdf")));
-		mvc.perform(TestAuth.asAi(post("/api/projects/{p}/files/{d}/confirm", p, d), auth.createAiToken("ai-confirm")))
-				.andExpect(status().isForbidden());
-		assertThat(documents.findById(UUID.fromString(d)).orElseThrow().getFileStatus()).isEqualTo(FileStatus.PENDING);
-	}
-
-	@Test
-	void ai_confirm_isForbiddenBeforeAnyHead() throws Exception {
-		String p = createProject();
-		String d = uploadOk(p);
-		mvc.perform(TestAuth.asAi(post("/api/projects/{p}/files/{d}/confirm", p, d), auth.createAiToken("ai-c2")))
-				.andExpect(status().isForbidden());
+		String ai = auth.createAiToken("ai-confirm");
+		for (String l : new String[] { "ON_APPROVAL", "ALLOWED" }) {
+			level(l);
+			aiConfirm(p, d, ai).andExpect(status().isNotFound());
+			aiUploadUrl(p, d, ai).andExpect(status().isNotFound());
+		}
 		verify(client, never()).head(any());
+		verify(client, times(1)).presignUpload(any(), anyLong(), anyString()); // solo quello dell'utente
+		assertThat(documents.findById(UUID.fromString(d)).orElseThrow().getFileStatus()).isEqualTo(FileStatus.PENDING);
 	}
 
 	@Test
@@ -242,14 +283,127 @@ class FileFlowTest {
 	}
 
 	@Test
-	void ai_upload_returns403() throws Exception {
+	void ai_upload_isProposal_noDocument_noLink() throws Exception {
 		String p = createProject();
-		String token = auth.createAiToken("ai-file");
+		String ai = auth.createAiToken("ai-file");
 		long before = documents.count();
-		mvc.perform(TestAuth.asAi(post("/api/projects/{p}/files", p).contentType(MediaType.APPLICATION_JSON)
-				.content("{\"fileName\":\"a.pdf\",\"size\":1234,\"contentType\":\"application/pdf\"}"), token))
-				.andExpect(status().isForbidden())
-				.andExpect(jsonPath("$.detail").value("File upload is not available to AI clients"));
+		aiUpload(p, ai).andExpect(status().isAccepted()).andExpect(jsonPath("$.proposalId").exists())
+				.andExpect(jsonPath("$.uploadUrl").doesNotExist());
 		assertThat(documents.count()).isEqualTo(before);
+		assertThat(pending(p, ai)).isEmpty();
+		verify(client, never()).presignUpload(any(), anyLong(), anyString());
+	}
+
+	@Test
+	void ai_upload_unknownProject_is404_notProposal() throws Exception {
+		aiUpload(UUID.randomUUID().toString(), auth.createAiToken("ai-noproj")).andExpect(status().isNotFound());
+	}
+
+	@Test
+	void ai_upload_forbidden_is403() throws Exception {
+		level("FORBIDDEN");
+		aiUpload(createProject(), auth.createAiToken("ai-forb")).andExpect(status().isForbidden());
+		verify(client, never()).presignUpload(any(), anyLong(), anyString());
+	}
+
+	@Test
+	void ai_upload_allowed_returnsLinkAtOnce() throws Exception {
+		level("ALLOWED");
+		String p = createProject();
+		stubPresign();
+		aiUpload(p, auth.createAiToken("ai-allowed")).andExpect(status().isCreated())
+				.andExpect(jsonPath("$.uploadUrl").value("http://garage/put"));
+	}
+
+	@Test
+	void ai_fullFlow_afterApproval_noSecondProposal() throws Exception {
+		String p = createProject();
+		String ai = auth.createAiToken("ai-flow");
+		String other = auth.createAiToken("ai-flow-other");
+		String prop = proposeUpload(p, ai);
+
+		// approvazione con il document-service spento: non deve servire
+		when(client.presignUpload(any(), anyLong(), anyString()))
+				.thenThrow(new DocumentServiceUnavailableException("down", null));
+		mvc.perform(auth.asUser(post("/api/proposals/{id}/approve", prop))).andExpect(status().isOk())
+				.andExpect(jsonPath("$.result.fileStatus").value("PENDING"));
+		verify(client, never()).presignUpload(any(), anyLong(), anyString());
+
+		List<Map<String, Object>> mine = pending(p, ai);
+		assertThat(mine).hasSize(1);
+		assertThat(mine.get(0)).containsOnlyKeys("id", "fileName", "size", "contentType", "createdAt")
+				.containsEntry("fileName", "a.pdf").containsEntry("size", 1234)
+				.containsEntry("contentType", "application/pdf");
+		assertThat(pending(p, other)).isEmpty();
+		assertThat(listed(p)).isZero();
+		String d = (String) mine.get(0).get("id");
+
+		aiUploadUrl(p, d, other).andExpect(status().isNotFound());
+		aiConfirm(p, d, other).andExpect(status().isNotFound());
+		verify(client, never()).presignUpload(any(), anyLong(), anyString());
+		verify(client, never()).head(any());
+
+		reset(client);
+		stubPresign();
+		aiUploadUrl(p, d, ai).andExpect(status().isOk()).andExpect(jsonPath("$.documentId").value(d))
+				.andExpect(jsonPath("$.uploadUrl").value("http://garage/put"))
+				.andExpect(jsonPath("$.expiresInSeconds").value(300));
+		// chiave, dimensione e tipo sono quelli salvati nel documento
+		verify(client).presignUpload(keyOf(d), 1234, "application/pdf");
+
+		when(client.head(any())).thenReturn(Optional.of(new DocumentServiceClient.ObjectInfo(keyOf(d), 1234, "application/pdf")));
+		aiConfirm(p, d, ai).andExpect(status().isOk()).andExpect(jsonPath("$.fileStatus").value("READY"));
+		aiConfirm(p, d, ai).andExpect(status().isOk()).andExpect(jsonPath("$.fileStatus").value("READY"));
+		aiConfirm(p, d, other).andExpect(status().isNotFound());
+		aiUploadUrl(p, d, ai).andExpect(status().isConflict());
+		assertThat(listed(p)).isEqualTo(1);
+		assertThat(pending(p, ai)).isEmpty();
+		mvc.perform(auth.asUser(get("/api/proposals").param("status", "PENDING")))
+				.andExpect(jsonPath("$[?(@.projectId=='" + p + "')]").isEmpty());
+
+		// il consenso vale solo per il caricamento: cancellare il file resta una proposta
+		mvc.perform(TestAuth.asAi(delete("/api/projects/{p}/documents/{d}", p, d).param("version", "1"), ai))
+				.andExpect(status().isAccepted());
+	}
+
+	@Test
+	void ai_upload_rejected_noDocument() throws Exception {
+		String p = createProject();
+		String ai = auth.createAiToken("ai-rej");
+		long before = documents.count();
+		mvc.perform(auth.asUser(post("/api/proposals/{id}/reject", proposeUpload(p, ai)))).andExpect(status().isOk());
+		assertThat(documents.count()).isEqualTo(before);
+		assertThat(pending(p, ai)).isEmpty();
+	}
+
+	@Test
+	void ai_forbiddenAfterApproval_is403_onUploadUrlAndConfirm() throws Exception {
+		String p = createProject();
+		String ai = auth.createAiToken("ai-later");
+		mvc.perform(auth.asUser(post("/api/proposals/{id}/approve", proposeUpload(p, ai)))).andExpect(status().isOk());
+		String d = (String) pending(p, ai).get(0).get("id");
+		level("FORBIDDEN");
+		aiUploadUrl(p, d, ai).andExpect(status().isForbidden());
+		aiConfirm(p, d, ai).andExpect(status().isForbidden());
+		verify(client, never()).presignUpload(any(), anyLong(), anyString());
+		verify(client, never()).head(any());
+	}
+
+	@Test
+	void gate_itself_refusesAiConfirmOfUsersFile() throws Exception {
+		String p = createProject();
+		String d = uploadOk(p);
+		var ai = new ActorRef(auth.createAiClient("ai-gate").id(), ActorKind.AI);
+		var command = new Commands.ConfirmFile(UUID.fromString(p), UUID.fromString(d));
+		assertThatThrownBy(() -> gate.submit(ai, command)).isInstanceOf(NotFoundException.class);
+	}
+
+	@Test
+	void user_uploadUrl_onlyOnOwnPendingFile() throws Exception {
+		String p = createProject();
+		String d = uploadOk(p);
+		mvc.perform(auth.asUser(post("/api/projects/{p}/files/{d}/upload-url", p, d))).andExpect(status().isOk());
+		mvc.perform(auth.asUser(get("/api/projects/{p}/files/pending", p))).andExpect(status().isOk())
+				.andExpect(jsonPath("$[0].id").value(d));
 	}
 }

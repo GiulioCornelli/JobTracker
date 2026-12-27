@@ -40,7 +40,8 @@ async def get_project(project_id: ProjectId, ctx: Context) -> dict[str, Any]:
       (ognuno ha la propria, diversa da quella del progetto). Prima quelli da fare, poi quelli
       fatti; in ogni gruppo per priorità (alta per prima), poi dal più vecchio.
     - documents: id, type (MARKDOWN, LINK o FILE), title, url, author, createdAt, version,
-      fileSize, contentType. Dal più recente; i file non ancora caricati del tutto non compaiono.
+      fileSize, contentType. Dal più recente; i file non ancora caricati del tutto non compaiono
+      (i tuoi si vedono con list_pending_uploads).
       Il campo content è sempre null: per leggere il testo di un Markdown o scaricare un file usa
       get_document.
 
@@ -184,7 +185,10 @@ async def list_proposals(
     (la modifica richiesta), status, createdAt. Ordine: dalla più recente.
 
     Solo l'utente approva o rifiuta, dall'app. Una proposta PENDING NON è ancora applicata. Se è
-    REJECTED non riproporla senza che l'utente lo chieda. Sola lettura.
+    REJECTED non riproporla senza che l'utente lo chieda.
+
+    Per FILE_UPLOAD after contiene fileName, size e contentType; se è approvata, il file da
+    caricare si trova con list_pending_uploads. Sola lettura.
     """
     proposals: list[dict[str, Any]] = await read(ctx, "/api/proposals", status=status)
     return proposals
@@ -207,7 +211,8 @@ async def list_permissions(ctx: Context) -> list[dict[str, Any]]:
     - NOTE_CREATE, NOTE_EDIT, NOTE_DELETE: note (NOTE_EDIT vale anche per spostare una nota
       generale in un progetto);
     - DOCUMENT_CREATE, DOCUMENT_EDIT, DOCUMENT_DELETE: documenti;
-    - FILE_UPLOAD: caricare file. Oggi per le AI è sempre rifiutato, qualunque sia il livello.
+    - FILE_UPLOAD: caricare file (vedi request_file_upload). Con ON_APPROVAL l'utente approva la
+      richiesta prima che tu riceva il link di caricamento.
 
     Leggere è sempre permesso. Sola lettura.
     """
