@@ -19,7 +19,8 @@
 		try {
 			await api.send('POST', '/api/auth/login', { username, password });
 			await loadSession();
-			await goto(target());
+			// goto rifiuta i percorsi senza rotta: il login è riuscito, si va alla home
+			await goto(target()).catch(() => goto('/'));
 		} catch (err) {
 			error = err instanceof ApiError && err.status === 401 ? 'Nome utente o password errati.' : 'Accesso non riuscito, riprova.';
 		} finally {
