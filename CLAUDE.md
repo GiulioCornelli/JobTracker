@@ -23,7 +23,7 @@ su `main` (smoke test superato). Esistono:
 - `core/` (package `jobtracker.core`, moduli Modulith `common`, `identity`, `governance`,
   `projects`, `notes`, `documents`, `overview`; migrazioni Flyway V1–V7).
 
-Fase 3 (Traefik) fatta: `traefik/README.md` spiega la configurazione. Fase 4 (frontend) fatta
+Fase 3 (Traefik) fatta: `docs/TRAEFIK.md` spiega la configurazione. Fase 4 (frontend) fatta
 (core: migrazioni V6 scadenze, V7 note generali). Fase 6 (`mcp/`, server MCP) sul ramo `sviluppo`:
 piano in `../docs/superpowers/plans/2026-12-27-mcp-piano.md`.
 Servizi compose: `traefik` (unico con porte in `docker-compose.yml`: 80), `frontend`,
@@ -124,4 +124,9 @@ Spring Boot 4, Spring Modulith → PostgreSQL), mcp (Python). Log: Alloy → Lok
 ## Segreti
 
 `.env` (radice e `document-service/`) e `secrets/` (chiavi JWT) contengono segreti e sono
-ignorati da git: modifica solo i `.env.example`. Guida utente all'installazione: `INSTALLAZIONE.md`.
+ignorati da git: modifica solo i `.env.example`. Guida utente all'installazione: `docs/INSTALLAZIONE.md`.
+
+## Documentazione
+
+I documenti stanno in `docs/` (`INSTALLAZIONE`, `MCP`, `API`, `TRAEFIK`, `GARAGE`, `FRONTEND`); nella
+radice restano solo `README.md` e questo file. Se cambia un comportamento, aggiorna il documento.

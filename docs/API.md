@@ -1,10 +1,10 @@
 # 📡 API di Job Tracker
 
-[← Torna al README](README.md)
+[← Torna al README](../README.md)
 
-Tutte le richieste esterne passano da Traefik. Il core risponde sotto `/api`; il document-service
-è interno e non si raggiunge da fuori. La documentazione interattiva del core è su
-`/swagger-ui.html`.
+Tutte le richieste esterne passano da Traefik. Il core risponde sotto `/api`, il server
+MCP su `/mcp`; il document-service è interno e non si raggiunge da fuori. La documentazione
+interattiva del core è su `/swagger-ui.html`.
 
 ## Endpoint del core (pubblici, sotto `/api`)
 
@@ -58,6 +58,61 @@ proposta (**202** con `proposalId`) o vietata (**403**).
 | `GET` | `/swagger-ui.html`, `/v3/api-docs` | tutti | documentazione interattiva dell'API (springdoc) |
 
 \* = per l'AI vale il livello di permesso dell'azione.
+
+## Endpoint del server MCP (per gli assistenti AI)
+
+Il server MCP non è un'API REST: ha un solo endpoint, e le operazioni sono **strumenti** (`tools`)
+chiamati con messaggi JSON-RPC. Lo fa l'assistente da solo; come collegarlo è in [MCP.md](MCP.md).
+
+| Metodo | Percorso | Chi | Cosa fa |
+|---|---|---|---|
+| `POST` | `/mcp` | AI, con `Authorization: Bearer <token>` | riceve i messaggi MCP (Streamable HTTP, senza sessione): `initialize`, `tools/list`, `tools/call` |
+| `GET` | `/health` | solo interno, porta 8000 | stato del servizio, per l'healthcheck di Docker |
+
+Il token viene inoltrato al core, che lo controlla quando uno strumento legge o scrive dati.
+
+### Strumenti di lettura
+
+Sempre permessi. `?` = parametro facoltativo.
+
+| Strumento | Parametri | Cosa fa |
+|---|---|---|
+| `list_projects` | nessuno | panoramica di tutti i progetti |
+| `get_project` | `project_id` | un progetto con obiettivi ed elenco dei documenti |
+| `list_notes` | `project_id?` | note di un progetto; senza `project_id`, della bacheca generale |
+| `get_document` | `project_id`, `document_id` | un documento completo; per un file, il link per scaricarlo |
+| `list_due_objectives` | `within_days?` | obiettivi scaduti o in scadenza, in tutti i progetti |
+| `get_history` | `project_id`, `limit?` | storico: chi ha cambiato cosa e quando |
+| `list_proposals` | `status?` | proposte delle AI nello stato richiesto (se omesso, quelle in attesa) |
+| `list_permissions` | nessuno | livello di permesso di ogni azione |
+| `list_pending_uploads` | `project_id` | i propri file approvati ma non ancora caricati e confermati |
+| `get_upload_url` | `project_id`, `document_id` | nuovo link per caricare un proprio file in sospeso |
+
+### Strumenti di scrittura
+
+Ognuno segue il livello di permesso della sua azione. La risposta contiene `esito`: `eseguita`, con
+l'elemento aggiornato, oppure `proposta`, con `proposalId` (la modifica **non** è ancora avvenuta).
+Se l'azione è vietata, lo strumento risponde con un errore.
+
+| Strumento | Parametri | Permesso | Cosa fa |
+|---|---|---|---|
+| `create_project` | `name`, `status`, `priority`, `description?`, `due_date?` | `PROJECT_CREATE` | crea un progetto |
+| `update_project` | `project_id`, `version`, `name?`, `description?`, `status?`, `priority?`, `due_date?` | `PROJECT_EDIT` | modifica un progetto |
+| `create_objective` | `project_id`, `title`, `priority`, `description?`, `due_date?` | `OBJECTIVE_CREATE` | aggiunge un obiettivo |
+| `update_objective` | `project_id`, `objective_id`, `version`, `title?`, `description?`, `priority?`, `due_date?` | `OBJECTIVE_EDIT_OWN` / `OBJECTIVE_EDIT_OTHERS` | modifica un obiettivo, proprio o di altri |
+| `set_objective_done` | `project_id`, `objective_id`, `version`, `done` | `OBJECTIVE_TOGGLE` | spunta o toglie la spunta |
+| `delete_objective` | `project_id`, `objective_id`, `version` | `OBJECTIVE_DELETE` | cancella un obiettivo |
+| `add_note` | `text`, `project_id?` | `NOTE_CREATE` | aggiunge una nota; senza `project_id`, nella bacheca generale |
+| `update_note` | `note_id`, `version`, `text`, `project_id?` | `NOTE_EDIT` | sostituisce il testo di una nota |
+| `move_note` | `note_id`, `version`, `project_id` | `NOTE_EDIT` | sposta una nota generale in un progetto |
+| `delete_note` | `note_id`, `version`, `project_id?` | `NOTE_DELETE` | cancella una nota |
+| `create_document` | `project_id`, `type`, `title`, `content?`, `url?` | `DOCUMENT_CREATE` | crea un documento Markdown o un link |
+| `update_document` | `project_id`, `document_id`, `version`, `title?`, `content?`, `url?` | `DOCUMENT_EDIT` | modifica un documento |
+| `delete_document` | `project_id`, `document_id`, `version` | `DOCUMENT_DELETE` | cancella un documento |
+| `request_file_upload` | `project_id`, `file_name`, `size`, `content_type` | `FILE_UPLOAD` | chiede di caricare un file |
+| `confirm_file_upload` | `project_id`, `document_id` | `FILE_UPLOAD` | conferma il caricamento, senza una seconda approvazione |
+
+Nessuno strumento cancella un progetto, approva proposte o cambia i permessi.
 
 ## Endpoint interni del document-service
 

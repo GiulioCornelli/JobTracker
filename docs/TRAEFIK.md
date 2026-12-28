@@ -1,5 +1,7 @@
 # Traefik — il gateway
 
+[← Torna al README](../README.md)
+
 Traefik è l'unico ingresso dell'app: riceve tutte le richieste dall'esterno sulla porta 80 e le
 smista ai servizi giusti. Non ha un file di configurazione delle rotte: le legge dalle
 **etichette** (`labels`) dei container, tramite il socket di Docker.
@@ -100,7 +102,7 @@ saprà che il browser è su HTTPS e marcherà `Secure` il cookie CSRF.
 La regola è **solo sull'host**: tutto quello che arriva per `s3.localhost` va a Garage così com'è,
 senza riscrivere host né percorso. Host e percorso fanno parte della firma degli URL S3: se
 cambiassero, Garage risponderebbe 403. Per questo Garage ha un host dedicato e non un percorso
-tipo `/s3` (spiegazione completa in `../docs/url-firmati-s3-e-gateway.md`, fuori dalla repo).
+tipo `/s3` (spiegazione completa in `url-firmati-s3-e-gateway.md`, fuori dalla repo).
 
 `GARAGE_PUBLIC_ENDPOINT` (l'host con cui il document-service firma gli URL) deve avere lo stesso
 host di `S3_HOST`.

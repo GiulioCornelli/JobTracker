@@ -1,5 +1,9 @@
 # Frontend
 
+[← Torna al README](../README.md)
+
+Comandi e percorsi sono relativi alla cartella `frontend/`.
+
 SvelteKit 3 (Svelte 5, rune) in modalità SPA (`adapter-static`, `ssr = false`), TypeScript, CSS proprio
 con variabili (`src/app.css`). Specifica: `../../docs/superpowers/specs/2026-12-16-frontend-design.md`.
 

@@ -20,7 +20,8 @@ entro i limiti che decidi tu.**
 *Titolo provvisorio*
 
 [Cosa fa](#-cosa-fa) · [Assistenti AI](#-gli-assistenti-ai-sotto-controllo) ·
-[Architettura](#%EF%B8%8F-architettura) · [Installazione](#-installazione) · [API](API.md)
+[Architettura](#%EF%B8%8F-architettura) · [Installazione](#-installazione) ·
+[Collegare un'AI](#-collegare-unai-con-mcp) · [API](docs/API.md)
 
 </div>
 
@@ -63,7 +64,7 @@ Tutto quello che fa un'AI finisce nello storico con il suo nome, come le tue mod
 
 Le AI si collegano tramite **MCP**, il protocollo con cui gli assistenti usano strumenti esterni.
 Possono anche caricare file, ma solo dopo che hai approvato la richiesta. Non possono cancellare
-progetti. Come collegarne una: [INSTALLAZIONE.md](INSTALLAZIONE.md#collegare-un-assistente-ai).
+progetti. Come collegarne una: [Collegare un'AI con MCP](#-collegare-unai-con-mcp).
 
 ## 🏗️ Architettura
 
@@ -147,13 +148,12 @@ flowchart TB
 | `frontend/` | interfaccia web (SvelteKit su nginx; test con vitest e Playwright) |
 | `mcp/` | server MCP per gli assistenti AI (Python; test con pytest) |
 | `garage/` | configurazione di Garage (`garage.toml`) e script di inizializzazione (`init.sh`) |
-| `traefik/` | configurazione del gateway e sua spiegazione |
+| `traefik/` | configurazione del gateway |
 | `docker-compose.yml` | tutti i servizi; espone solo Traefik (porta 80) |
 | `docker-compose.dev.yml` | aggiunte per lo sviluppo: porte dirette e strumenti di debug |
 | `.env.example` | modello delle variabili d'ambiente da copiare in `.env` |
 | `genera-segreti.sh` | crea le chiavi JWT del core in `secrets/jwt` |
-| [`INSTALLAZIONE.md`](INSTALLAZIONE.md) | guida all'installazione |
-| [`API.md`](API.md) | elenco completo delle API |
+| `docs/` | documentazione: [installazione](docs/INSTALLAZIONE.md), [collegamento MCP](docs/MCP.md), [API](docs/API.md), [Traefik](docs/TRAEFIK.md), [Garage](docs/GARAGE.md), [frontend](docs/FRONTEND.md) |
 | `LICENSE` | testo della licenza AGPL-3.0 |
 
 ## 🚀 Installazione
@@ -169,7 +169,17 @@ docker compose up -d --build
 ```
 
 La guida passo passo (variabili, Garage, controlli, aggiornamenti, backup) è in
-**[INSTALLAZIONE.md](INSTALLAZIONE.md)**.
+**[INSTALLAZIONE.md](docs/INSTALLAZIONE.md)**.
+
+## 🔌 Collegare un'AI con MCP
+
+1. In **Impostazioni** crea un client AI e copia il suo token.
+2. Scegli cosa può fare da sola, cosa solo con la tua approvazione e cosa mai.
+3. Collega l'assistente all'indirizzo `/mcp` dell'app e verifica che legga i tuoi progetti.
+
+La guida completa, con la sezione dedicata a
+<img src="docs/img/claude.svg" alt="" width="16" height="16"> [Claude Code](docs/MCP.md#claude-code),
+è in **[MCP.md](docs/MCP.md)**.
 
 ## 🛠️ Sviluppo e test
 
@@ -184,7 +194,7 @@ La guida passo passo (variabili, Garage, controlli, aggiornamenti, backup) è in
 
 ## 📡 API
 
-L'elenco completo degli endpoint, con chi può usarli e cosa fanno, è in **[API.md](API.md)**.
+L'elenco completo degli endpoint, con chi può usarli e cosa fanno, è in **[API.md](docs/API.md)**.
 Con l'app avviata, la documentazione interattiva è su `/swagger-ui.html`.
 
 ## 🗺️ Sviluppi futuri

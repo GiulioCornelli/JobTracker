@@ -1,5 +1,7 @@
 # Installazione
 
+[← Torna al README](../README.md)
+
 Guida passo passo per installare Job Tracker su una macchina con Docker: il tuo PC per provarlo
 o svilupparlo, oppure un server. Tutti i comandi si lanciano **dalla cartella della repo**.
 
@@ -96,24 +98,7 @@ E2E_USER=… E2E_PASSWORD=… npm run e2e      # su un server: E2E_BASE_URL=http
 
 ## Collegare un assistente AI
 
-1. Nell'app apri **Impostazioni**, crea un client AI (un nome per ogni assistente) e copia il
-   token: si vede una volta sola.
-2. Collega l'assistente. Con Claude Code:
-
-   ```bash
-   claude mcp add --transport http jobtracker http://localhost/mcp --header "Authorization: Bearer <token>"
-   ```
-
-   Su un server usa `http://<APP_HOST>/mcp`. Per usarlo in tutte le cartelle, e non solo in quella
-   attuale, aggiungi `--scope user`.
-3. Prova chiedendo all'assistente: "elenca i miei progetti su Job Tracker".
-
-Cosa può fare si decide in **Impostazioni**, azione per azione. Le richieste da approvare compaiono
-tra le proposte. Per caricare un file l'AI chiede prima il permesso: approvi vedendo nome, tipo e
-dimensione, non il contenuto.
-
-Il token vale come una password: non metterlo in file condivisi o in git. Senza HTTPS viaggia in
-chiaro nella rete. Se lo perdi, revocalo da **Impostazioni**: smette di funzionare subito.
+Creazione del token, permessi, collegamento di Claude Code e verifica sono in **[MCP.md](MCP.md)**.
 
 ## Indirizzi
 
@@ -132,7 +117,7 @@ chiaro nella rete. Se lo perdi, revocalo da **Impostazioni**: smette di funziona
 "Sviluppo" vuol dire con `COMPOSE_FILE=docker-compose.yml:docker-compose.dev.yml` nel `.env`
 (il default di `.env.example`); senza quella riga resta aperta solo la porta 80 di Traefik.
 I browser e curl risolvono `*.localhost` da soli; il resolver del sistema no (vedi
-`traefik/README.md`).
+[TRAEFIK.md](TRAEFIK.md)).
 
 ## Aggiornare
 
