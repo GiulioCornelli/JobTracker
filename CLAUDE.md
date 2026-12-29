@@ -129,4 +129,4 @@ ignorati da git: modifica solo i `.env.example`. Guida utente all'installazione:
 ## Documentazione
 
 I documenti stanno in `docs/` (`INSTALLAZIONE`, `MCP`, `ARCHITETTURA`, `API`, `TRAEFIK`, `GARAGE`, `FRONTEND`); nella
-radice restano solo `README.md` e questo file. Se cambia un comportamento, aggiorna il documento.
+radice restano solo `README.md` (italiano), `README.en.md` (inglese, stesso contenuto) e questo file. Se cambia un comportamento, aggiorna il documento.

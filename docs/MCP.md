@@ -1,4 +1,4 @@
-# 🔌 Collegare un assistente AI con MCP
+#  Collegare un assistente AI con MCP
 
 [← Torna al README](../README.md)
 
